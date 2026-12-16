@@ -78,8 +78,7 @@ def chat():
         return jsonify({"error":"API key is not configured"}), 500
 
     history = request.json.get("history", [])
-    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
-
+    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent"
     try:
         response = requests.post(
             url,
