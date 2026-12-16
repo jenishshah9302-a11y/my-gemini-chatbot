@@ -430,7 +430,23 @@ document.getElementById("message").addEventListener("keydown", e => {
         send();
     }
 });
+function startVoice() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
+    if (!SpeechRecognition) {
+        alert("Voice typing is not supported in this browser.");
+        return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = "hi-IN";
+
+    recognition.onresult = function(event) {
+        document.getElementById("message").value = event.results[0][0].transcript;
+    };
+
+    recognition.start();
+}
 loadChats();
 </script>
 </body>
