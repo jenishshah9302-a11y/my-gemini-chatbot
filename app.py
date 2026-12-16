@@ -9,7 +9,7 @@ HTML = """
 <!DOCTYPE html>
 <html>
 <head>
-<title>My Gemini Chatbot</title>
+<title>Mr Shah AI</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 body {font-family:Arial; background:#f2f2f2; margin:0; padding:20px}
@@ -24,7 +24,7 @@ button {padding:12px; cursor:pointer}
 </head>
 <body>
 <div class="box">
-<h2>My Gemini AI Chatbot 🤖</h2>
+<h2>Mr Shah AI 🤖</h2>
 <div id="chat"></div>
 <input id="message" placeholder="Apna message likhiye...">
 <button onclick="send()">Send</button>
