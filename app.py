@@ -245,6 +245,7 @@ textarea {
                 <textarea id="message"
                     placeholder="Message Mr Shah AI..."
                     rows="1"></textarea>
+                <button type="button" onclick="startVoice()" style="background:#4f46e5;color:white;border:none;border-radius:50%;width:42px;height:42px;font-size:20px;cursor:pointer;">🎤</button>
                 <button class="send" id="sendBtn" onclick="send()">↑</button>
             </div>
             <div class="note">Mr Shah AI can make mistakes. Check important information.</div>
