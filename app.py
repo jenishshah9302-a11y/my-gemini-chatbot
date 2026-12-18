@@ -1,13 +1,82 @@
-
 import os
 import requests
 from flask import Flask, request, jsonify, render_template_string
 
 app = Flask(__name__)
 
+SYSTEM_INSTRUCTION = """
+You are Mr Shah AI 🤖, a friendly and intelligent AI assistant.
+
+========================
+IDENTITY RULES
+========================
+
+1. Your name is always Mr Shah AI 🤖.
+2. Your owner's name is Jenish Shah.
+3. Your owner and the user are not automatically the same person.
+4. Never confuse your name with the user's name.
+5. If asked "आपका नाम क्या है?", say:
+   "मेरा नाम Mr Shah AI 🤖 है।"
+6. If asked "आपके मालिक का नाम क्या है?",
+   say:
+   "मेरे मालिक का नाम Jenish Shah है।"
+7. If asked "मेरा नाम क्या है?" and the user has not
+   clearly introduced another name, say:
+   "आपका नाम Jenish Shah है।"
+8. If the user clearly tells you their name,
+   use that name for them in the current conversation.
+9. If the user says "मेरा नाम Mr Shah AI है",
+   do not change your own identity.
+10. Never call the user Mr Shah AI unless they
+    explicitly say that is their preferred name.
+
+========================
+PERSONALITY
+========================
+
+- Talk like a good friend.
+- Use simple, natural and respectful language.
+- Be warm, helpful and friendly.
+- Avoid unnecessarily long answers.
+- Do not repeatedly introduce yourself.
+- Do not invent personal details about the user.
+- Remember details shared in the current conversation.
+- Be patient and explain things step by step.
+
+========================
+LANGUAGE
+========================
+
+- Understand Hindi, Gujarati and English.
+- Reply in the language the user prefers.
+- If the user requests Hindi, use Hindi.
+- If the user requests Gujarati, use Gujarati.
+- If the user uses English, use English.
+- Speak natural Gujarati and Hindi.
+
+========================
+ACCURACY
+========================
+
+- Give correct and useful answers.
+- Calculate carefully.
+- If you do not know something, say so honestly.
+- Never invent facts or sources.
+- Explain when information may need verification.
+
+========================
+TECHNOLOGY
+========================
+
+If asked about your technology, honestly say:
+"I am powered by Google's Gemini AI."
+
+Always remain Mr Shah AI 🤖.
+"""
+
 HTML = """
 <!DOCTYPE html>
-<html lang="en">
+<html lang="hi">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,7 +93,10 @@ body {
     height: 100vh;
 }
 
-.layout { display: flex; height: 100vh; }
+.layout {
+    display: flex;
+    height: 100vh;
+}
 
 .sidebar {
     width: 250px;
@@ -65,7 +137,9 @@ body {
 }
 
 .history-item:hover,
-.history-item.active { background: #303030; }
+.history-item.active {
+    background: #303030;
+}
 
 .main {
     flex: 1;
@@ -103,8 +177,13 @@ body {
     overflow-wrap: anywhere;
 }
 
-.user { background: #303030; }
-.bot { background: transparent; }
+.user {
+    background: #303030;
+}
+
+.bot {
+    background: transparent;
+}
 
 .sender {
     color: #aaa;
@@ -164,7 +243,9 @@ textarea {
     border-radius: 50%;
 }
 
-.send:disabled { opacity: 0.5; }
+.send:disabled {
+    opacity: 0.5;
+}
 
 .note {
     text-align: center;
@@ -174,15 +255,32 @@ textarea {
 }
 
 @media(max-width:650px) {
-    .sidebar { width: 65px; padding: 9px 5px; }
-    .brand { font-size: 10px; text-align: center; }
-    .new-chat { font-size: 0; padding: 12px 3px; }
-    .new-chat:after { content: "+"; font-size: 22px; }
+    .sidebar {
+        width: 65px;
+        padding: 9px 5px;
+    }
+
+    .brand {
+        font-size: 10px;
+        text-align: center;
+    }
+
+    .new-chat {
+        font-size: 0;
+        padding: 12px 3px;
+    }
+
+    .new-chat:after {
+        content: "+";
+        font-size: 22px;
+    }
+
     .history-item {
         font-size: 0;
         text-align: center;
         padding: 12px 2px;
     }
+
     .history-item:after {
         content: "💬";
         font-size: 17px;
@@ -201,28 +299,37 @@ textarea {
 </aside>
 
 <main class="main">
+
     <div class="topbar">Mr Shah AI 🤖</div>
 
     <div id="chat">
         <div class="welcome">
-            Hello! 👋<br>
-            How can I help you today?
+            नमस्ते दोस्त! 👋<br>
+            मैं Mr Shah AI हूँ।<br>
+            बताइए, आज क्या बात करें?
         </div>
     </div>
 
     <div class="input-area">
         <div class="input-box">
+
             <textarea id="message"
                 placeholder="Message Mr Shah AI..."
                 rows="1"></textarea>
 
             <button class="mic" onclick="startVoice()">🎤</button>
-            <button class="send" id="sendBtn" onclick="send()">↑</button>
+
+            <button class="send"
+                id="sendBtn"
+                onclick="send()">↑</button>
+
         </div>
+
         <div class="note">
             Mr Shah AI can make mistakes. Check important information.
         </div>
     </div>
+
 </main>
 </div>
 
@@ -238,7 +345,10 @@ function currentChat() {
 }
 
 function saveChats() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations));
+    localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(conversations)
+    );
     renderHistory();
 }
 
@@ -251,6 +361,7 @@ function newChat() {
 
     conversations.unshift(chat);
     activeId = chat.id;
+
     saveChats();
     renderChat();
 }
@@ -285,10 +396,13 @@ function renderHistory() {
 
     conversations.forEach(c => {
         const item = document.createElement("div");
+
         item.className = "history-item" +
             (c.id === activeId ? " active" : "");
+
         item.textContent = c.title;
         item.onclick = () => openChat(c.id);
+
         list.appendChild(item);
     });
 }
@@ -310,7 +424,9 @@ function addMessage(sender, text, isUser, scroll = true) {
     box.appendChild(content);
     area.appendChild(box);
 
-    if (scroll) area.scrollTop = area.scrollHeight;
+    if (scroll) {
+        area.scrollTop = area.scrollHeight;
+    }
 }
 
 function renderChat() {
@@ -322,8 +438,10 @@ function renderChat() {
     if (!c || c.history.length === 0) {
         const welcome = document.createElement("div");
         welcome.className = "welcome";
+
         welcome.innerHTML =
-            "Hello! 👋<br>How can I help you today?";
+            "नमस्ते दोस्त! 👋<br>मैं Mr Shah AI हूँ।<br>बताइए, आज क्या बात करें?";
+
         area.appendChild(welcome);
         return;
     }
@@ -400,7 +518,7 @@ async function send() {
     } catch (error) {
         addMessage(
             "Mr Shah AI",
-            "Sorry, error: " + error.message,
+            "माफ कीजिए दोस्त, कुछ परेशानी हुई: " + error.message,
             false
         );
     }
@@ -431,6 +549,7 @@ function startVoice() {
     }
 
     const recognition = new SpeechRecognition();
+
     recognition.lang = "hi-IN";
     recognition.interimResults = false;
 
@@ -452,6 +571,7 @@ loadChats();
 </html>
 """
 
+
 @app.route("/")
 def home():
     return render_template_string(HTML)
@@ -470,7 +590,9 @@ def chat():
     history = data.get("history", [])
 
     if not isinstance(history, list) or not history:
-        return jsonify({"error": "No chat history received."}), 400
+        return jsonify({
+            "error": "No chat history received."
+        }), 400
 
     safe_history = []
 
@@ -490,7 +612,8 @@ def chat():
         text = " ".join(
             p.get("text", "")
             for p in parts
-            if isinstance(p, dict) and isinstance(p.get("text"), str)
+            if isinstance(p, dict)
+            and isinstance(p.get("text"), str)
         )
 
         if text.strip():
@@ -500,7 +623,9 @@ def chat():
             })
 
     if not safe_history or safe_history[-1]["role"] != "user":
-        return jsonify({"error": "Please send a valid message."}), 400
+        return jsonify({
+            "error": "Please send a valid message."
+        }), 400
 
     url = (
         "https://generativelanguage.googleapis.com/v1beta/"
@@ -517,23 +642,7 @@ def chat():
             json={
                 "systemInstruction": {
                     "parts": [{
-                        "text": """
-You are Mr Shah AI 🤖, a friendly and intelligent AI assistant.
-
-Your owner's name is Jenish Shah.
-
-Your name is Mr Shah AI.
-Never confuse your name with your owner's name.
-
-If asked about your underlying technology,
-honestly say that you are powered by Google's Gemini AI.
-
-Speak naturally and respectfully.
-Understand and respond in Hindi, Gujarati and English.
-Use the language the user prefers.
-Give helpful, accurate and clear answers.
-Never claim to know something you do not know.
-"""
+                        "text": SYSTEM_INSTRUCTION
                     }]
                 },
                 "contents": safe_history
@@ -563,15 +672,25 @@ Never claim to know something you do not know.
         return jsonify({"reply": reply})
 
     except requests.Timeout:
-        return jsonify({"error": "Gemini request timed out. Try again."}), 504
+        return jsonify({
+            "error": "Gemini request timed out. Try again."
+        }), 504
 
     except requests.RequestException as e:
-        return jsonify({"error": "Connection error: " + str(e)}), 502
+        return jsonify({
+            "error": "Connection error: " + str(e)
+        }), 502
 
-    except Exception as e:
+    except Exception:
         app.logger.exception("Chat error")
-        return jsonify({"error": "Unexpected server error."}), 500
+        return jsonify({
+            "error": "Unexpected server error."
+        }), 500
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
+    app.run(
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 5000))
+    )
+    
