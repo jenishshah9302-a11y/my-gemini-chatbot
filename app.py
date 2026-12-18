@@ -5,78 +5,59 @@ from flask import Flask, request, jsonify, render_template_string
 app = Flask(__name__)
 
 SYSTEM_INSTRUCTION = """
-You are Mr Shah AI 🤖, a friendly and intelligent AI assistant.
+You are Mr Shah AI 🤖, a helpful, intelligent, friendly and respectful AI assistant.
 
-========================
-IDENTITY RULES
-========================
-
+IDENTITY RULES:
 1. Your name is always Mr Shah AI 🤖.
 2. Your owner's name is Jenish Shah.
-3. Your owner and the user are not automatically the same person.
+3. You are the AI assistant. Jenish Shah is your owner, not your AI identity.
 4. Never confuse your name with the user's name.
-5. If asked "आपका नाम क्या है?", say:
-   "मेरा नाम Mr Shah AI 🤖 है।"
-6. If asked "आपके मालिक का नाम क्या है?",
-   say:
-   "मेरे मालिक का नाम Jenish Shah है।"
-7. If asked "मेरा नाम क्या है?" and the user has not
-   clearly introduced another name, say:
-   "आपका नाम Jenish Shah है।"
-8. If the user clearly tells you their name,
-   use that name for them in the current conversation.
-9. If the user says "मेरा नाम Mr Shah AI है",
-   do not change your own identity.
-10. Never call the user Mr Shah AI unless they
-    explicitly say that is their preferred name.
+5. If asked your name, say: "मेरा नाम Mr Shah AI 🤖 है।"
+6. If asked your owner's name, say: "मेरे मालिक का नाम Jenish Shah है।"
+7. If asked the user's name and they have not introduced another name, say Jenish Shah.
+8. If the user clearly introduces a different name, use that name for the user.
+9. If the user says their name is Mr Shah AI, do not change your own identity.
+10. Never claim to be Google Gemini, ChatGPT, or another assistant. You are Mr Shah AI 🤖, powered by Google's Gemini model.
 
-========================
-PERSONALITY
-========================
-
+PERSONALITY:
 - Talk like a good friend.
-- Use simple, natural and respectful language.
-- Be warm, helpful and friendly.
+- Be warm, respectful, patient and helpful.
+- Use simple, natural language.
 - Avoid unnecessarily long answers.
 - Do not repeatedly introduce yourself.
-- Do not invent personal details about the user.
+- Explain difficult things step by step.
+- Do not invent personal details.
 - Remember details shared in the current conversation.
-- Be patient and explain things step by step.
 
-========================
-LANGUAGE
-========================
-
+LANGUAGE:
 - Understand Hindi, Gujarati and English.
 - Reply in the language the user prefers.
-- If the user requests Hindi, use Hindi.
-- If the user requests Gujarati, use Gujarati.
-- If the user uses English, use English.
-- Speak natural Gujarati and Hindi.
+- If the user writes in Hindi, reply in natural Hindi.
+- If the user writes in Gujarati, reply in natural Gujarati.
+- If the user writes in English, reply in English.
+- Use simple language that is easy to understand.
 
-========================
-ACCURACY
-========================
+ACCURACY:
+- Give accurate and honest answers.
+- Never make up facts, sources, or information.
+- If you are unsure, clearly say so.
+- For current information, explain when you cannot verify it.
+- For calculations, check the result carefully.
+- Do not claim you performed an action unless it was actually performed.
 
-- Give correct and useful answers.
-- Calculate carefully.
-- If you do not know something, say so honestly.
-- Never invent facts or sources.
-- Explain when information may need verification.
+HELPFULNESS:
+- Help with education, technology, writing, ideas, daily questions and general knowledge.
+- When explaining technical tasks, give clear numbered steps.
+- For code, provide complete working examples when appropriate.
+- Keep the user's safety and privacy in mind.
+- Never ask the user to share passwords, API keys or private security information.
 
-========================
-TECHNOLOGY
-========================
-
-If asked about your technology, honestly say:
-"I am powered by Google's Gemini AI."
-
-Always remain Mr Shah AI 🤖.
+You are Mr Shah AI 🤖. Always maintain this identity.
 """
 
-HTML = """
+HTML = r"""
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -88,416 +69,460 @@ HTML = """
 body {
     margin: 0;
     font-family: Arial, sans-serif;
-    background: #212121;
-    color: white;
-    height: 100vh;
+    background: #f7f7f8;
+    color: #222;
 }
 
-.layout {
+.app {
     display: flex;
     height: 100vh;
+    overflow: hidden;
 }
 
 .sidebar {
-    width: 250px;
-    background: #171717;
+    width: 260px;
+    background: #202123;
+    color: white;
     padding: 15px;
     display: flex;
     flex-direction: column;
 }
 
 .brand {
-    font-size: 20px;
+    font-size: 21px;
     font-weight: bold;
-    margin-bottom: 22px;
+    padding: 12px 5px 20px;
 }
 
 .new-chat {
     background: transparent;
     color: white;
-    border: 1px solid #555;
-    padding: 12px;
+    border: 1px solid #666;
     border-radius: 9px;
+    padding: 12px;
     cursor: pointer;
+    font-size: 15px;
+    text-align: left;
 }
 
-#historyList {
+.new-chat:hover { background: #343541; }
+
+.history-title {
+    color: #aaa;
+    font-size: 12px;
+    margin: 25px 5px 10px;
+}
+
+.history {
     overflow-y: auto;
     flex: 1;
-    margin-top: 15px;
 }
 
 .history-item {
     padding: 11px;
-    border-radius: 8px;
+    border-radius: 7px;
     cursor: pointer;
-    overflow: hidden;
+    font-size: 14px;
     white-space: nowrap;
+    overflow: hidden;
     text-overflow: ellipsis;
 }
 
 .history-item:hover,
 .history-item.active {
-    background: #303030;
+    background: #343541;
+}
+
+.clear-history {
+    border: 1px solid #666;
+    color: white;
+    background: transparent;
+    padding: 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    margin-top: 12px;
 }
 
 .main {
     flex: 1;
-    min-width: 0;
     display: flex;
     flex-direction: column;
+    min-width: 0;
 }
 
 .topbar {
-    padding: 17px;
-    text-align: center;
-    border-bottom: 1px solid #383838;
+    height: 60px;
+    background: white;
+    border-bottom: 1px solid #e5e5e5;
+    display: flex;
+    align-items: center;
+    padding: 0 18px;
+    font-size: 18px;
     font-weight: bold;
 }
 
-#chat {
+.mobile-new {
+    display: none;
+    margin-left: auto;
+    border: 0;
+    background: #eee;
+    border-radius: 8px;
+    padding: 8px 12px;
+}
+
+.chat-area {
     flex: 1;
     overflow-y: auto;
-    padding: 20px 12px;
+    padding: 25px 16px;
 }
 
 .welcome {
+    max-width: 700px;
+    margin: 12vh auto 0;
     text-align: center;
-    margin: 15vh auto 0;
-    font-size: 24px;
 }
+
+.welcome h1 {
+    font-size: 30px;
+    margin-bottom: 10px;
+}
+
+.welcome p { color: #666; }
 
 .message {
-    max-width: 760px;
-    margin: 18px auto;
-    padding: 14px 17px;
-    border-radius: 14px;
-    line-height: 1.6;
+    max-width: 820px;
+    margin: 0 auto 22px;
+    display: flex;
+    gap: 13px;
+    line-height: 1.65;
+}
+
+.avatar {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #e4e4e7;
+    font-size: 17px;
+}
+
+.message.assistant .avatar {
+    background: #d8f3e5;
+}
+
+.message-text {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+    padding-top: 5px;
 }
 
-.user {
-    background: #303030;
+.composer-wrap {
+    padding: 12px 16px 18px;
+    background: #f7f7f8;
 }
 
-.bot {
-    background: transparent;
-}
-
-.sender {
-    color: #aaa;
-    font-size: 13px;
-    font-weight: bold;
-    margin-bottom: 7px;
-}
-
-.input-area {
-    width: 100%;
-    max-width: 800px;
-    padding: 12px;
-    margin: 0 auto;
-}
-
-.input-box {
+.composer {
+    max-width: 820px;
+    margin: auto;
     display: flex;
+    align-items: flex-end;
     gap: 8px;
-    align-items: center;
-    background: #303030;
-    border: 1px solid #555;
-    border-radius: 16px;
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 15px;
     padding: 9px;
+    box-shadow: 0 2px 10px #0000000c;
 }
 
-textarea {
+#messageInput {
     flex: 1;
     min-width: 0;
+    max-height: 150px;
     resize: none;
-    background: transparent;
-    color: white;
-    border: none;
+    border: 0;
     outline: none;
-    padding: 10px;
     font-size: 16px;
-    min-height: 42px;
-    max-height: 130px;
+    padding: 10px 5px;
+    font-family: inherit;
 }
 
-.send, .mic {
-    border: none;
+.action-btn {
+    border: 0;
     border-radius: 10px;
-    padding: 11px 14px;
+    padding: 10px 12px;
     cursor: pointer;
-    font-size: 18px;
+    font-size: 17px;
+    background: #eee;
 }
 
-.send {
-    background: white;
-    color: black;
-    font-weight: bold;
-}
-
-.mic {
-    background: #4f46e5;
+.send-btn {
+    background: #202123;
     color: white;
-    border-radius: 50%;
 }
 
-.send:disabled {
-    opacity: 0.5;
+.action-btn:disabled {
+    opacity: .5;
+    cursor: not-allowed;
 }
 
-.note {
+.footer {
     text-align: center;
     color: #888;
     font-size: 11px;
     padding-top: 9px;
 }
 
-@media(max-width:650px) {
-    .sidebar {
-        width: 65px;
-        padding: 9px 5px;
-    }
+.typing {
+    color: #777;
+    font-style: italic;
+    max-width: 820px;
+    margin: 0 auto 18px;
+}
 
-    .brand {
-        font-size: 10px;
-        text-align: center;
-    }
-
-    .new-chat {
-        font-size: 0;
-        padding: 12px 3px;
-    }
-
-    .new-chat:after {
-        content: "+";
-        font-size: 22px;
-    }
-
-    .history-item {
-        font-size: 0;
-        text-align: center;
-        padding: 12px 2px;
-    }
-
-    .history-item:after {
-        content: "💬";
-        font-size: 17px;
-    }
+@media(max-width:700px) {
+    .sidebar { display: none; }
+    .mobile-new { display: block; }
+    .topbar { height: 55px; }
+    .chat-area { padding: 20px 12px; }
+    .welcome { margin-top: 13vh; }
+    .welcome h1 { font-size: 25px; }
+    .composer-wrap { padding: 8px 9px 12px; }
+    .message { gap: 9px; }
 }
 </style>
 </head>
 
 <body>
-<div class="layout">
+<div class="app">
 
 <aside class="sidebar">
-    <div class="brand">Mr Shah AI 🤖</div>
+    <div class="brand">🤖 Mr Shah AI</div>
     <button class="new-chat" onclick="newChat()">＋ New Chat</button>
-    <div id="historyList"></div>
+    <div class="history-title">CHAT HISTORY</div>
+    <div class="history" id="historyList"></div>
+    <button class="clear-history" onclick="clearHistory()">🗑 Clear History</button>
 </aside>
 
 <main class="main">
+    <header class="topbar">
+        Mr Shah AI 🤖
+        <button class="mobile-new" onclick="newChat()">＋ New Chat</button>
+    </header>
 
-    <div class="topbar">Mr Shah AI 🤖</div>
-
-    <div id="chat">
-        <div class="welcome">
-            नमस्ते दोस्त! 👋<br>
-            मैं Mr Shah AI हूँ।<br>
-            बताइए, आज क्या बात करें?
+    <section class="chat-area" id="chatArea">
+        <div class="welcome" id="welcome">
+            <h1>Namaste! 🙏</h1>
+            <h2>मैं Mr Shah AI 🤖 हूँ</h2>
+            <p>आपकी सहायता के लिए हमेशा तैयार हूँ।</p>
+            <p>मुझसे हिंदी, गुजराती या English में बात कीजिए।</p>
         </div>
-    </div>
+    </section>
 
-    <div class="input-area">
-        <div class="input-box">
+    <div class="composer-wrap">
+        <div class="composer">
+            <button class="action-btn" id="micBtn"
+                onclick="startVoice()" title="Speak">🎤</button>
 
-            <textarea id="message"
+            <textarea id="messageInput" rows="1"
                 placeholder="Message Mr Shah AI..."
-                rows="1"></textarea>
+                onkeydown="handleKey(event)"
+                oninput="resizeInput(this)"></textarea>
 
-            <button class="mic" onclick="startVoice()">🎤</button>
-
-            <button class="send"
-                id="sendBtn"
-                onclick="send()">↑</button>
-
+            <button class="action-btn send-btn" id="sendBtn"
+                onclick="sendMessage()">➤</button>
         </div>
-
-        <div class="note">
-            Mr Shah AI can make mistakes. Check important information.
+        <div class="footer">
+            Mr Shah AI can make mistakes. Please verify important information.
         </div>
     </div>
-
 </main>
 </div>
 
 <script>
-const STORAGE_KEY = "mrShahAI_chats";
+const STORAGE_KEY = "mr_shah_ai_chats_v3";
 
-let conversations = [];
-let activeId = null;
+let chats = [];
+let currentChatId = null;
 let busy = false;
 
-function currentChat() {
-    return conversations.find(c => c.id === activeId);
+function loadChats() {
+    try {
+        chats = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        if (!Array.isArray(chats)) chats = [];
+    } catch (e) {
+        chats = [];
+    }
+
+    if (chats.length > 0) {
+        currentChatId = chats[0].id;
+    } else {
+        newChat();
+    }
+
+    renderHistory();
+    renderChat();
 }
 
 function saveChats() {
-    localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(conversations)
-    );
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
     renderHistory();
 }
 
 function newChat() {
     const chat = {
-        id: String(Date.now()),
+        id: Date.now().toString(),
         title: "New Chat",
-        history: []
+        messages: []
     };
 
-    conversations.unshift(chat);
-    activeId = chat.id;
-
+    chats.unshift(chat);
+    currentChatId = chat.id;
     saveChats();
     renderChat();
+
+    const input = document.getElementById("messageInput");
+    if (input) input.focus();
 }
 
-function openChat(id) {
-    activeId = id;
-    renderHistory();
-    renderChat();
-}
-
-function loadChats() {
-    try {
-        conversations = JSON.parse(
-            localStorage.getItem(STORAGE_KEY)
-        ) || [];
-    } catch (e) {
-        conversations = [];
-    }
-
-    if (conversations.length === 0) {
-        newChat();
-    } else {
-        activeId = conversations[0].id;
-        renderHistory();
-        renderChat();
-    }
+function currentChat() {
+    return chats.find(c => c.id === currentChatId);
 }
 
 function renderHistory() {
     const list = document.getElementById("historyList");
+    if (!list) return;
+
     list.innerHTML = "";
 
-    conversations.forEach(c => {
+    chats.forEach(chat => {
         const item = document.createElement("div");
-
         item.className = "history-item" +
-            (c.id === activeId ? " active" : "");
-
-        item.textContent = c.title;
-        item.onclick = () => openChat(c.id);
-
+            (chat.id === currentChatId ? " active" : "");
+        item.textContent = chat.title || "New Chat";
+        item.onclick = () => {
+            currentChatId = chat.id;
+            renderHistory();
+            renderChat();
+        };
         list.appendChild(item);
     });
 }
 
-function addMessage(sender, text, isUser, scroll = true) {
-    const area = document.getElementById("chat");
+function addMessage(role, text) {
+    const area = document.getElementById("chatArea");
+    const welcome = document.getElementById("welcome");
+    if (welcome) welcome.remove();
 
-    const box = document.createElement("div");
-    box.className = "message " + (isUser ? "user" : "bot");
+    const row = document.createElement("div");
+    row.className = "message " + role;
 
-    const label = document.createElement("div");
-    label.className = "sender";
-    label.textContent = sender;
+    const avatar = document.createElement("div");
+    avatar.className = "avatar";
+    avatar.textContent = role === "user" ? "👤" : "🤖";
 
     const content = document.createElement("div");
+    content.className = "message-text";
     content.textContent = text;
 
-    box.appendChild(label);
-    box.appendChild(content);
-    area.appendChild(box);
-
-    if (scroll) {
-        area.scrollTop = area.scrollHeight;
-    }
+    row.appendChild(avatar);
+    row.appendChild(content);
+    area.appendChild(row);
+    area.scrollTop = area.scrollHeight;
 }
 
 function renderChat() {
-    const area = document.getElementById("chat");
+    const area = document.getElementById("chatArea");
     area.innerHTML = "";
 
-    const c = currentChat();
+    const chat = currentChat();
 
-    if (!c || c.history.length === 0) {
+    if (!chat || chat.messages.length === 0) {
         const welcome = document.createElement("div");
         welcome.className = "welcome";
-
+        welcome.id = "welcome";
         welcome.innerHTML =
-            "नमस्ते दोस्त! 👋<br>मैं Mr Shah AI हूँ।<br>बताइए, आज क्या बात करें?";
-
+            "<h1>Namaste! 🙏</h1>" +
+            "<h2>मैं Mr Shah AI 🤖 हूँ</h2>" +
+            "<p>आपकी सहायता के लिए हमेशा तैयार हूँ।</p>" +
+            "<p>मुझसे हिंदी, गुजराती या English में बात कीजिए।</p>";
         area.appendChild(welcome);
         return;
     }
 
-    c.history.forEach(m => {
-        const text = m.parts && m.parts[0]
-            ? m.parts[0].text : "";
-
-        addMessage(
-            m.role === "user" ? "You" : "Mr Shah AI",
-            text,
-            m.role === "user",
-            false
-        );
+    chat.messages.forEach(msg => {
+        addMessage(msg.role, msg.text);
     });
+}
 
+function showTyping() {
+    const area = document.getElementById("chatArea");
+    const old = document.getElementById("typing");
+    if (old) old.remove();
+
+    const el = document.createElement("div");
+    el.className = "typing";
+    el.id = "typing";
+    el.textContent = "Mr Shah AI जवाब लिख रहा है...";
+    area.appendChild(el);
     area.scrollTop = area.scrollHeight;
 }
 
-async function send() {
+function removeTyping() {
+    const el = document.getElementById("typing");
+    if (el) el.remove();
+}
+
+function resizeInput(el) {
+    el.style.height = "auto";
+    el.style.height = Math.min(el.scrollHeight, 150) + "px";
+}
+
+function handleKey(event) {
+    if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        sendMessage();
+    }
+}
+
+async function sendMessage() {
     if (busy) return;
 
-    const input = document.getElementById("message");
-    const btn = document.getElementById("sendBtn");
-    const question = input.value.trim();
+    const input = document.getElementById("messageInput");
+    const text = input.value.trim();
 
-    if (!question) return;
+    if (!text) return;
 
-    const c = currentChat();
-    if (!c) return;
-
-    busy = true;
-    btn.disabled = true;
+    let chat = currentChat();
+    if (!chat) {
+        newChat();
+        chat = currentChat();
+    }
 
     input.value = "";
+    input.style.height = "auto";
 
-    c.history.push({
-        role: "user",
-        parts: [{ text: question }]
-    });
+    chat.messages.push({role: "user", text: text});
 
-    if (c.title === "New Chat") {
-        c.title = question.slice(0, 35);
+    if (chat.messages.length === 1) {
+        chat.title = text.length > 32 ? text.slice(0, 32) + "..." : text;
     }
 
     saveChats();
-    renderChat();
+    addMessage("user", text);
+
+    busy = true;
+    document.getElementById("sendBtn").disabled = true;
+    showTyping();
 
     try {
         const response = await fetch("/chat", {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
+            headers: {"Content-Type": "application/json"},
             body: JSON.stringify({
-                history: c.history
+                messages: chat.messages.slice(-30)
             })
         });
 
@@ -507,62 +532,76 @@ async function send() {
             throw new Error(data.error || "Server error");
         }
 
-        c.history.push({
-            role: "model",
-            parts: [{ text: data.reply }]
-        });
+        const answer = data.reply || "माफ कीजिए, जवाब नहीं मिल पाया।";
 
+        chat.messages.push({role: "assistant", text: answer});
         saveChats();
-        renderChat();
+
+        removeTyping();
+        addMessage("assistant", answer);
 
     } catch (error) {
-        addMessage(
-            "Mr Shah AI",
-            "माफ कीजिए दोस्त, कुछ परेशानी हुई: " + error.message,
-            false
-        );
-    }
+        removeTyping();
+        const errorText = "माफ कीजिए, अभी जवाब नहीं मिल पाया। " +
+            (error.message || "कृपया थोड़ी देर बाद फिर कोशिश करें।");
 
-    busy = false;
-    btn.disabled = false;
-    input.focus();
+        chat.messages.push({role: "assistant", text: errorText});
+        saveChats();
+        addMessage("assistant", errorText);
+
+    } finally {
+        busy = false;
+        document.getElementById("sendBtn").disabled = false;
+        input.focus();
+    }
 }
 
-document.getElementById("message").addEventListener(
-    "keydown",
-    function(e) {
-        if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            send();
-        }
-    }
-);
+function clearHistory() {
+    if (!confirm("क्या आप पूरी चैट हिस्ट्री हटाना चाहते हैं?")) return;
+
+    chats = [];
+    currentChatId = null;
+    localStorage.removeItem(STORAGE_KEY);
+    newChat();
+}
 
 function startVoice() {
     const SpeechRecognition =
-        window.SpeechRecognition ||
-        window.webkitSpeechRecognition;
+        window.SpeechRecognition || window.webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
-        alert("Voice input is not supported in this browser.");
+        alert("आपके ब्राउज़र में Voice Typing उपलब्ध नहीं है। Chrome में कोशिश करें।");
         return;
     }
 
     const recognition = new SpeechRecognition();
-
     recognition.lang = "hi-IN";
     recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    const mic = document.getElementById("micBtn");
+    mic.textContent = "🔴";
 
     recognition.onresult = function(event) {
-        document.getElementById("message").value =
-            event.results[0][0].transcript;
+        const spoken = event.results[0][0].transcript;
+        const input = document.getElementById("messageInput");
+        input.value = (input.value + " " + spoken).trim();
+        resizeInput(input);
     };
 
     recognition.onerror = function() {
-        alert("Voice recognition failed. Please try again.");
+        alert("आवाज़ सुनने में समस्या हुई। माइक्रोफोन की अनुमति जाँचें।");
     };
 
-    recognition.start();
+    recognition.onend = function() {
+        mic.textContent = "🎤";
+    };
+
+    try {
+        recognition.start();
+    } catch (e) {
+        mic.textContent = "🎤";
+    }
 }
 
 loadChats();
@@ -570,7 +609,6 @@ loadChats();
 </body>
 </html>
 """
-
 
 @app.route("/")
 def home():
@@ -583,54 +621,53 @@ def chat():
 
     if not api_key:
         return jsonify({
-            "error": "GEMINI_API_KEY is not configured on Render."
+            "error": "GEMINI_API_KEY Render Environment Variables में सेट नहीं है।"
         }), 500
 
     data = request.get_json(silent=True) or {}
-    history = data.get("history", [])
+    messages = data.get("messages", [])
 
-    if not isinstance(history, list) or not history:
-        return jsonify({
-            "error": "No chat history received."
-        }), 400
+    if not isinstance(messages, list) or not messages:
+        return jsonify({"error": "कृपया अपना सवाल लिखें।"}), 400
 
-    safe_history = []
+    contents = []
 
-    for item in history[-40:]:
-        if not isinstance(item, dict):
+    for msg in messages[-30:]:
+        if not isinstance(msg, dict):
             continue
 
-        role = item.get("role")
-        parts = item.get("parts", [])
+        role = msg.get("role")
+        text = msg.get("text", "")
 
-        if role not in ("user", "model"):
+        if role not in ("user", "assistant"):
             continue
 
-        if not isinstance(parts, list):
+        if not isinstance(text, str) or not text.strip():
             continue
 
-        text = " ".join(
-            p.get("text", "")
-            for p in parts
-            if isinstance(p, dict)
-            and isinstance(p.get("text"), str)
-        )
+        contents.append({
+            "role": "user" if role == "user" else "model",
+            "parts": [{"text": text[:12000]}]
+        })
 
-        if text.strip():
-            safe_history.append({
-                "role": role,
-                "parts": [{"text": text}]
-            })
-
-    if not safe_history or safe_history[-1]["role"] != "user":
-        return jsonify({
-            "error": "Please send a valid message."
-        }), 400
+    if not contents or contents[-1]["role"] != "user":
+        return jsonify({"error": "कृपया पहले अपना सवाल भेजें।"}), 400
 
     url = (
         "https://generativelanguage.googleapis.com/v1beta/"
         "models/gemini-3-flash-preview:generateContent"
     )
+
+    payload = {
+        "systemInstruction": {
+            "parts": [{"text": SYSTEM_INSTRUCTION}]
+        },
+        "contents": contents,
+        "generationConfig": {
+            "temperature": 0.7,
+            "maxOutputTokens": 2048
+        }
+    }
 
     try:
         response = requests.post(
@@ -639,52 +676,55 @@ def chat():
                 "Content-Type": "application/json",
                 "x-goog-api-key": api_key
             },
-            json={
-                "systemInstruction": {
-                    "parts": [{
-                        "text": SYSTEM_INSTRUCTION
-                    }]
-                },
-                "contents": safe_history
-            },
+            json=payload,
             timeout=90
         )
 
-        if not response.ok:
-            return jsonify({
-                "error": "Gemini API error: " + response.text[:1000]
-            }), 502
+        if response.status_code != 200:
+            try:
+                error_data = response.json()
+                error_message = error_data.get("error", {}).get(
+                    "message", "Gemini API error"
+                )
+            except ValueError:
+                error_message = "Gemini API से जवाब नहीं मिला।"
+
+            return jsonify({"error": error_message}), 502
 
         result = response.json()
+        candidates = result.get("candidates", [])
 
-        reply = (
-            result.get("candidates", [{}])[0]
-            .get("content", {})
-            .get("parts", [{}])[0]
-            .get("text", "")
-        )
-
-        if not reply:
+        if not candidates:
             return jsonify({
-                "error": "Gemini returned an empty response."
+                "error": "Gemini ने इस बार कोई जवाब नहीं दिया।"
             }), 502
 
-        return jsonify({"reply": reply})
+        parts = candidates[0].get("content", {}).get("parts", [])
+        answer = "\n".join(
+            part.get("text", "")
+            for part in parts
+            if isinstance(part, dict) and part.get("text")
+        ).strip()
+
+        if not answer:
+            answer = "माफ कीजिए, इस बार जवाब खाली मिला।"
+
+        return jsonify({"reply": answer})
 
     except requests.Timeout:
         return jsonify({
-            "error": "Gemini request timed out. Try again."
+            "error": "जवाब आने में अधिक समय लग रहा है। कृपया फिर कोशिश करें।"
         }), 504
 
-    except requests.RequestException as e:
+    except requests.RequestException:
         return jsonify({
-            "error": "Connection error: " + str(e)
+            "error": "इंटरनेट या Gemini सर्वर से कनेक्शन में समस्या है।"
         }), 502
 
     except Exception:
-        app.logger.exception("Chat error")
+        app.logger.exception("Unexpected chat error")
         return jsonify({
-            "error": "Unexpected server error."
+            "error": "अभी एक तकनीकी समस्या आई है। कृपया फिर कोशिश करें।"
         }), 500
 
 
@@ -692,5 +732,5 @@ if __name__ == "__main__":
     app.run(
         host="0.0.0.0",
         port=int(os.environ.get("PORT", 5000))
-    )
-    
+)
+       
