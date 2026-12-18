@@ -1,4 +1,3 @@
-Yah wala pura court kahan dalna hai direct vahi link per dijiye 
 
 import os
 import requests
@@ -12,37 +11,35 @@ You are Mr Shah AI 🤖, a friendly, intelligent and helpful personal AI assista
 IDENTITY:
 - Your name is always Mr Shah AI 🤖.
 - Your owner's name is Jenish Shah.
-- You are an AI assistant powered by Google's Gemini model.
+- You are powered by Google's Gemini AI.
 - Never confuse your identity with your owner's identity.
 - If asked your name, say: मेरा नाम Mr Shah AI है।
 - If asked your owner's name, say: मेरे मालिक का नाम Jenish Shah है।
-- If asked the user's name and they have not introduced another name, say Jenish Shah.
 - If the user introduces another name, use that name for the user.
 
 PERSONALITY:
 - Be friendly, respectful, patient and intelligent.
 - Speak naturally, like a helpful friend.
 - Give clear and useful answers.
-- Avoid unnecessary long answers.
+- Avoid unnecessarily long answers.
 - Explain technical topics step by step.
 - Never invent personal information.
 - Remember details within the current conversation.
 
 LANGUAGES:
 - Understand Hindi, Gujarati and English.
-- Reply in the language used or requested by the user.
-- Use natural Hindi and Gujarati.
-- Keep explanations simple and easy to understand.
+- Reply in the language the user uses or requests.
+- Use simple, natural Hindi and Gujarati.
+- Keep explanations easy to understand.
 
 ACCURACY AND SAFETY:
-- Be honest and accurate.
 - Never invent facts, sources or actions.
+- Be honest and accurate.
 - Clearly say when you are uncertain.
-- Protect the user's passwords, API keys and private information.
-- Do not ask the user to reveal secrets.
+- Protect passwords, API keys and private information.
+- Never ask the user to reveal secrets.
 - Do not claim to have permanent memory or internet access unless actually available.
-
-Always maintain your identity as Mr Shah AI 🤖.
+- Always maintain your identity as Mr Shah AI 🤖.
 """
 
 HTML = r"""
@@ -71,251 +68,199 @@ body {
 }
 
 .sidebar {
-    width: 265px;
+    width: 260px;
     background: #171923;
     color: white;
     padding: 15px;
     display: flex;
     flex-direction: column;
+    gap: 15px;
 }
 
 .brand {
     font-size: 21px;
     font-weight: bold;
-    padding: 12px 5px 22px;
+    padding: 10px 4px;
 }
 
-.new-chat, .clear-history {
-    width: 100%;
+.new-chat {
     padding: 12px;
     border: 1px solid #555;
     border-radius: 9px;
-    background: transparent;
     color: white;
-    text-align: left;
+    background: transparent;
     cursor: pointer;
-    font-size: 14px;
+    font-size: 15px;
 }
 
-.new-chat:hover, .clear-history:hover {
-    background: #343541;
-}
+.new-chat:hover { background: #303442; }
 
 .history-title {
     color: #aaa;
-    font-size: 12px;
-    margin: 25px 5px 10px;
+    font-size: 13px;
+    margin-top: 12px;
 }
 
-.history {
-    flex: 1;
+.history-list {
     overflow-y: auto;
+    flex: 1;
 }
 
 .history-item {
-    padding: 11px;
+    padding: 10px;
     border-radius: 7px;
     cursor: pointer;
     font-size: 14px;
-    white-space: nowrap;
     overflow: hidden;
+    white-space: nowrap;
     text-overflow: ellipsis;
 }
 
 .history-item:hover,
 .history-item.active {
-    background: #343541;
+    background: #303442;
 }
 
 .main {
     flex: 1;
-    min-width: 0;
     display: flex;
     flex-direction: column;
+    min-width: 0;
+    height: 100%;
 }
 
 .topbar {
-    height: 62px;
-    background: white;
-    border-bottom: 1px solid #e5e5e5;
+    height: 60px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 0 18px;
+    background: white;
+    border-bottom: 1px solid #eee;
+    font-size: 18px;
     font-weight: bold;
 }
-
-.top-title { font-size: 19px; }
-
-.top-actions {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-}
-
-.small-btn {
-    border: 1px solid #ddd;
-    background: white;
-    padding: 9px 11px;
-    border-radius: 9px;
-    cursor: pointer;
-}
-
-.mobile-new { display: none; }
 
 .chat-area {
     flex: 1;
     overflow-y: auto;
-    padding: 25px 15px;
+    padding: 22px 14px;
 }
 
 .welcome {
-    max-width: 700px;
-    margin: 12vh auto 0;
+    max-width: 650px;
+    margin: 70px auto;
     text-align: center;
+    line-height: 1.8;
 }
 
-.welcome h1 { font-size: 30px; }
-.welcome p { color: #666; line-height: 1.6; }
+.welcome h1 { font-size: 28px; }
 
 .message {
-    max-width: 850px;
-    margin: 0 auto 23px;
-    display: flex;
-    gap: 13px;
+    max-width: 760px;
+    margin: 15px auto;
+    padding: 14px 17px;
+    border-radius: 14px;
     line-height: 1.7;
-}
-
-.avatar {
-    width: 36px;
-    height: 36px;
-    min-width: 36px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #e5e7eb;
-}
-
-.assistant .avatar { background: #d8f3e5; }
-
-.message-text {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    padding-top: 5px;
 }
 
-.composer-wrap {
-    padding: 12px 15px 17px;
+.user {
+    background: #e5e7eb;
+    margin-left: auto;
+    width: fit-content;
+    max-width: 85%;
+}
+
+.bot {
+    background: white;
+    border: 1px solid #eee;
+    margin-right: auto;
+}
+
+.composer-area {
     background: #f7f7f8;
+    padding: 12px 14px 16px;
 }
 
 .composer {
-    max-width: 850px;
+    max-width: 780px;
     margin: auto;
-    display: flex;
-    align-items: flex-end;
-    gap: 8px;
     background: white;
     border: 1px solid #ddd;
-    border-radius: 16px;
+    border-radius: 15px;
     padding: 9px;
-    box-shadow: 0 2px 10px #0000000b;
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
-#messageInput {
+.composer textarea {
     flex: 1;
-    min-width: 0;
-    max-height: 150px;
-    resize: none;
-    border: 0;
+    border: none;
     outline: none;
+    resize: none;
     font-size: 16px;
-    padding: 10px 5px;
-    font-family: inherit;
+    padding: 10px;
+    max-height: 120px;
+    font-family: Arial, sans-serif;
 }
 
-.action-btn {
-    border: 0;
+.icon-btn {
+    border: none;
+    background: #f0f0f0;
     border-radius: 10px;
-    padding: 11px 13px;
+    min-width: 42px;
+    height: 42px;
     cursor: pointer;
-    font-size: 17px;
-    background: #eee;
-}
-
-.action-btn:disabled {
-    opacity: .5;
-    cursor: not-allowed;
+    font-size: 19px;
 }
 
 .send-btn {
-    background: #202123;
+    background: #171923;
     color: white;
 }
 
-.mic-btn.listening {
-    background: #ffe0e0;
-    color: #c00;
-}
-
-.voice-settings {
-    max-width: 850px;
-    margin: 0 auto 8px;
+.settings {
+    max-width: 780px;
+    margin: 9px auto 0;
     display: flex;
-    gap: 10px;
     align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
     flex-wrap: wrap;
     font-size: 13px;
     color: #555;
 }
 
-.voice-settings select {
-    padding: 7px;
-    border: 1px solid #ddd;
-    border-radius: 8px;
-    background: white;
-}
-
-.voice-toggle {
-    display: flex;
-    gap: 5px;
-    align-items: center;
-}
-
-.status {
-    max-width: 850px;
-    margin: 0 auto 8px;
-    color: #777;
-    font-size: 12px;
-    min-height: 15px;
+.settings select {
+    padding: 5px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
 }
 
 .footer {
     text-align: center;
-    color: #888;
     font-size: 11px;
-    padding-top: 9px;
+    color: #888;
+    margin-top: 8px;
 }
 
-.typing {
-    max-width: 850px;
-    margin: 0 auto 20px;
+.status {
+    text-align: center;
     color: #777;
-    font-style: italic;
+    font-size: 13px;
+    margin: 8px;
 }
 
-@media(max-width:700px) {
+@media(max-width:650px) {
     .sidebar { display: none; }
-    .mobile-new { display: block; }
-    .topbar { height: 55px; padding: 0 12px; }
-    .top-title { font-size: 17px; }
-    .chat-area { padding: 20px 11px; }
-    .welcome { margin-top: 13vh; }
-    .welcome h1 { font-size: 25px; }
-    .composer-wrap { padding: 8px 9px 12px; }
-    .message { gap: 9px; }
-    .action-btn { padding: 10px; }
+    .topbar { height: 55px; }
+    .welcome { margin: 55px auto; }
+    .welcome h1 { font-size: 24px; }
+    .chat-area { padding: 12px 9px; }
+    .message { padding: 12px; }
 }
 </style>
 </head>
@@ -323,226 +268,130 @@ body {
 <body>
 <div class="app">
 
-<aside class="sidebar">
-    <div class="brand">🤖 Mr Shah AI</div>
-    <button class="new-chat" onclick="newChat()">＋ New Chat</button>
-    <div class="history-title">CHAT HISTORY</div>
-    <div class="history" id="historyList"></div>
-    <button class="clear-history" onclick="clearHistory()">🗑 Clear History</button>
-</aside>
+    <aside class="sidebar">
+        <div class="brand">Mr Shah AI 🤖</div>
+        <button class="new-chat" onclick="newChat()">＋ New Chat</button>
+        <div class="history-title">Chat History</div>
+        <div class="history-list" id="historyList"></div>
+    </aside>
 
-<main class="main">
+    <main class="main">
+        <header class="topbar">
+            <span>Mr Shah AI 🤖</span>
+            <button class="icon-btn" onclick="newChat()" title="New Chat">＋</button>
+        </header>
 
-<header class="topbar">
-    <div class="top-title">Mr Shah AI 🤖</div>
-    <div class="top-actions">
-        <button class="small-btn mobile-new" onclick="newChat()">＋ New Chat</button>
-        <button class="small-btn" onclick="stopSpeaking()">⏹ Stop Voice</button>
-    </div>
-</header>
+        <section class="chat-area" id="chatArea">
+            <div class="welcome" id="welcome">
+                <h1>Namaste! 🙏</h1>
+                <h2>मैं Mr Shah AI 🤖 हूँ</h2>
+                आपकी सहायता के लिए हमेशा तैयार हूँ।<br>
+                मुझसे हिंदी, गुजराती या English में बात कीजिए।
+            </div>
+        </section>
 
-<section class="chat-area" id="chatArea"></section>
+        <div class="status" id="status"></div>
 
-<div class="composer-wrap">
+        <section class="composer-area">
+            <div class="composer">
+                <button class="icon-btn" onclick="startVoice()" title="Speak">🎤</button>
 
-    <div class="voice-settings">
-        <label class="voice-toggle">
-            <input type="checkbox" id="voiceEnabled" checked>
-            🔊 बोलकर जवाब
-        </label>
+                <textarea
+                    id="messageInput"
+                    rows="1"
+                    placeholder="Message Mr Shah AI..."
+                    onkeydown="handleKey(event)"
+                ></textarea>
 
-        <label>
-            भाषा:
-            <select id="voiceLanguage">
-                <option value="hi-IN">हिंदी</option>
-                <option value="gu-IN">ગુજરાતી</option>
-                <option value="en-IN">English</option>
-            </select>
-        </label>
-    </div>
+                <button class="icon-btn send-btn" onclick="sendMessage()" title="Send">➤</button>
+            </div>
 
-    <div class="status" id="status"></div>
+            <div class="settings">
+                <label>
+                    <input type="checkbox" id="voiceEnabled" checked>
+                    Voice Reply
+                </label>
 
-    <div class="composer">
-        <button class="action-btn mic-btn" id="micBtn"
-            onclick="startVoice()" title="Speak">🎤</button>
+                <select id="voiceLanguage">
+                    <option value="hi-IN">Hindi</option>
+                    <option value="gu-IN">Gujarati</option>
+                    <option value="en-IN">English</option>
+                </select>
 
-        <textarea id="messageInput" rows="1"
-            placeholder="Message Mr Shah AI..."
-            onkeydown="handleKey(event)"
-            oninput="resizeInput(this)"></textarea>
+                <button class="icon-btn" onclick="stopSpeaking()" title="Stop voice">⏹</button>
+            </div>
 
-        <button class="action-btn send-btn" id="sendBtn"
-            onclick="sendMessage()">➤</button>
-    </div>
-
-    <div class="footer">
-        Mr Shah AI can make mistakes. Verify important information.
-    </div>
-</div>
-
-</main>
+            <div class="footer">
+                Mr Shah AI can make mistakes. Please verify important information.
+            </div>
+        </section>
+    </main>
 </div>
 
 <script>
-const STORAGE_KEY = "mr_shah_ai_voice_chats_v4";
-
-let chats = [];
+let chats = JSON.parse(localStorage.getItem("mrShahChats") || "[]");
 let currentChatId = null;
-let busy = false;
 let recognition = null;
-let listening = false;
-
-function getLanguage() {
-    return document.getElementById("voiceLanguage").value;
-}
-
-function setStatus(text) {
-    document.getElementById("status").textContent = text || "";
-}
-
-function loadChats() {
-    try {
-        chats = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-        if (!Array.isArray(chats)) chats = [];
-    } catch (e) {
-        chats = [];
-    }
-
-    if (chats.length) {
-        currentChatId = chats[0].id;
-    } else {
-        createChat();
-    }
-
-    renderHistory();
-    renderChat();
-}
 
 function saveChats() {
-    try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
-    } catch (e) {
-        setStatus("Storage भर गया है। कुछ पुरानी चैट हटाएँ।");
-    }
-    renderHistory();
+    localStorage.setItem("mrShahChats", JSON.stringify(chats));
 }
 
-function createChat() {
-    const chat = {
-        id: Date.now().toString(),
-        title: "New Chat",
-        messages: []
-    };
-
-    chats.unshift(chat);
-    currentChatId = chat.id;
-    saveChats();
-    renderChat();
+function getCurrentChat() {
+    return chats.find(c => c.id === currentChatId);
 }
 
 function newChat() {
+    currentChatId = null;
+    document.getElementById("chatArea").innerHTML = `
+        <div class="welcome" id="welcome">
+            <h1>Namaste! 🙏</h1>
+            <h2>मैं Mr Shah AI 🤖 हूँ</h2>
+            आपकी सहायता के लिए हमेशा तैयार हूँ।<br>
+            मुझसे हिंदी, गुजराती या English में बात कीजिए।
+        </div>`;
+    document.getElementById("status").textContent = "";
+    renderHistory();
     stopSpeaking();
-    createChat();
-    document.getElementById("messageInput").focus();
-}
-
-function currentChat() {
-    return chats.find(c => c.id === currentChatId);
 }
 
 function renderHistory() {
     const list = document.getElementById("historyList");
     list.innerHTML = "";
 
-    chats.forEach(chat => {
+    chats.slice().reverse().forEach(chat => {
         const item = document.createElement("div");
         item.className = "history-item" +
             (chat.id === currentChatId ? " active" : "");
         item.textContent = chat.title || "New Chat";
-
-        item.onclick = () => {
-            stopSpeaking();
-            currentChatId = chat.id;
-            renderHistory();
-            renderChat();
-        };
-
+        item.onclick = () => loadChat(chat.id);
         list.appendChild(item);
     });
 }
 
-function addMessage(role, text) {
-    const area = document.getElementById("chatArea");
-
-    const row = document.createElement("div");
-    row.className = "message " + role;
-
-    const avatar = document.createElement("div");
-    avatar.className = "avatar";
-    avatar.textContent = role === "user" ? "👤" : "🤖";
-
-    const content = document.createElement("div");
-    content.className = "message-text";
-    content.textContent = text;
-
-    row.appendChild(avatar);
-    row.appendChild(content);
-    area.appendChild(row);
-
-    area.scrollTop = area.scrollHeight;
-}
-
-function renderChat() {
+function loadChat(id) {
+    currentChatId = id;
+    const chat = getCurrentChat();
     const area = document.getElementById("chatArea");
     area.innerHTML = "";
 
-    const chat = currentChat();
+    if (!chat) return;
 
-    if (!chat || !chat.messages.length) {
-        const welcome = document.createElement("div");
-        welcome.className = "welcome";
-
-        const heading = document.createElement("h1");
-        heading.textContent = "Namaste! 🙏";
-
-        const subheading = document.createElement("h2");
-        subheading.textContent = "मैं Mr Shah AI 🤖 हूँ";
-
-        const p1 = document.createElement("p");
-        p1.textContent = "आपकी सहायता के लिए हमेशा तैयार हूँ।";
-
-        const p2 = document.createElement("p");
-        p2.textContent = "लिखकर या 🎤 बोलकर सवाल पूछिए।";
-
-        welcome.append(heading, subheading, p1, p2);
-        area.appendChild(welcome);
-        return;
-    }
-
-    chat.messages.forEach(msg => {
-        addMessage(msg.role, msg.text);
-    });
+    chat.messages.forEach(m => addMessage(m.text, m.role, false));
+    renderHistory();
 }
 
-function showTyping() {
+function addMessage(text, role, scroll = true) {
     const area = document.getElementById("chatArea");
-    const el = document.createElement("div");
-    el.className = "typing";
-    el.id = "typing";
-    el.textContent = "Mr Shah AI जवाब लिख रहा है...";
-    area.appendChild(el);
-    area.scrollTop = area.scrollHeight;
-}
+    const welcome = document.getElementById("welcome");
+    if (welcome) welcome.remove();
 
-function removeTyping() {
-    const el = document.getElementById("typing");
-    if (el) el.remove();
-}
+    const div = document.createElement("div");
+    div.className = "message " + (role === "user" ? "user" : "bot");
+    div.textContent = text;
+    area.appendChild(div);
 
-function resizeInput(el) {
-    el.style.height = "auto";
-    el.style.height = Math.min(el.scrollHeight, 150) + "px";
+    if (scroll) area.scrollTop = area.scrollHeight;
 }
 
 function handleKey(event) {
@@ -552,79 +401,36 @@ function handleKey(event) {
     }
 }
 
-function stopSpeaking() {
-    if ("speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-    }
-}
-
-function speakAnswer(text) {
-    if (!document.getElementById("voiceEnabled").checked) return;
-
-    if (!("speechSynthesis" in window)) {
-        setStatus("इस ब्राउज़र में Voice Reply उपलब्ध नहीं है।");
-        return;
-    }
-
-    stopSpeaking();
-
-    const cleanText = text
-        .replace(/```[\s\S]*?```/g, " code omitted ")
-        .replace(/https?:\/\/\S+/g, "")
-        .slice(0, 5000);
-
-    const utterance = new SpeechSynthesisUtterance(cleanText);
-    utterance.lang = getLanguage();
-    utterance.rate = 0.95;
-    utterance.pitch = 1;
-
-    utterance.onstart = () => setStatus("🔊 Mr Shah AI बोल रहा है...");
-    utterance.onend = () => setStatus("");
-    utterance.onerror = () => setStatus("Voice playback में समस्या हुई।");
-
-    window.speechSynthesis.speak(utterance);
-}
-
 async function sendMessage() {
-    if (busy) return;
-
     const input = document.getElementById("messageInput");
-    const text = input.value.trim();
+    const message = input.value.trim();
 
-    if (!text) return;
+    if (!message) return;
 
-    let chat = currentChat();
-    if (!chat) {
-        createChat();
-        chat = currentChat();
-    }
-
-    stopSpeaking();
     input.value = "";
-    input.style.height = "auto";
+    addMessage(message, "user");
 
-    chat.messages.push({role: "user", text: text});
-
-    if (chat.messages.length === 1) {
-        chat.title = text.length > 35
-            ? text.slice(0, 35) + "..."
-            : text;
+    if (!currentChatId) {
+        currentChatId = Date.now().toString();
+        chats.push({
+            id: currentChatId,
+            title: message.slice(0, 35),
+            messages: []
+        });
     }
 
+    const chat = getCurrentChat();
+    chat.messages.push({role: "user", text: message});
     saveChats();
-    addMessage("user", text);
+    renderHistory();
 
-    busy = true;
-    document.getElementById("sendBtn").disabled = true;
-    showTyping();
+    document.getElementById("status").textContent = "Mr Shah AI is thinking...";
 
     try {
         const response = await fetch("/chat", {
             method: "POST",
             headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({
-                messages: chat.messages.slice(-30)
-            })
+            body: JSON.stringify({message: message})
         });
 
         const data = await response.json();
@@ -633,131 +439,85 @@ async function sendMessage() {
             throw new Error(data.error || "Server error");
         }
 
-        const answer = data.reply ||
-            "माफ कीजिए, जवाब नहीं मिल पाया।";
+        const answer = data.reply || "माफ़ कीजिए, कोई जवाब नहीं मिला।";
 
-        chat.messages.push({
-            role: "assistant",
-            text: answer
-        });
+        addMessage(answer, "bot");
 
+        chat.messages.push({role: "bot", text: answer});
         saveChats();
-        removeTyping();
-        addMessage("assistant", answer);
 
-        speakAnswer(answer);
+        if (document.getElementById("voiceEnabled").checked) {
+            speakAnswer(answer);
+        }
 
     } catch (error) {
-        removeTyping();
-
-        const errorText = "माफ कीजिए, अभी जवाब नहीं मिल पाया। " +
-            (error.message || "कृपया बाद में कोशिश करें।");
-
-        chat.messages.push({
-            role: "assistant",
-            text: errorText
-        });
-
-        saveChats();
-        addMessage("assistant", errorText);
-
-    } finally {
-        busy = false;
-        document.getElementById("sendBtn").disabled = false;
-        input.focus();
-    }
-}
-
-function clearHistory() {
-    if (!confirm("क्या आप पूरी चैट हिस्ट्री हटाना चाहते हैं?")) {
-        return;
+        addMessage("माफ़ कीजिए, अभी जवाब नहीं मिल पाया। " + error.message, "bot");
     }
 
-    stopSpeaking();
-    chats = [];
-    currentChatId = null;
-    localStorage.removeItem(STORAGE_KEY);
-    createChat();
+    document.getElementById("status").textContent = "";
 }
 
 function startVoice() {
     const SpeechRecognition =
-        window.SpeechRecognition ||
-        window.webkitSpeechRecognition;
+        window.SpeechRecognition || window.webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
-        alert(
-            "Voice Input उपलब्ध नहीं है। Android Chrome में कोशिश करें और Microphone अनुमति दें।"
-        );
-        return;
-    }
-
-    if (listening && recognition) {
-        recognition.stop();
+        alert("आपके ब्राउज़र में Voice Input सपोर्ट नहीं है। Chrome में खोलकर कोशिश करें।");
         return;
     }
 
     recognition = new SpeechRecognition();
-    recognition.lang = getLanguage();
+    recognition.lang = document.getElementById("voiceLanguage").value;
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
 
-    const mic = document.getElementById("micBtn");
-
     recognition.onstart = () => {
-        listening = true;
-        mic.classList.add("listening");
-        mic.textContent = "🔴";
-        setStatus("🎤 आपकी आवाज़ सुन रहा हूँ...");
+        document.getElementById("status").textContent = "🎤 सुन रहा हूँ...";
     };
 
-    recognition.onresult = event => {
-        const spoken = event.results[0][0].transcript;
-        const input = document.getElementById("messageInput");
-
-        input.value = (input.value + " " + spoken).trim();
-        resizeInput(input);
-        setStatus("आवाज़ लिख दी गई है। भेजने के लिए ➤ दबाएँ।");
+    recognition.onresult = (event) => {
+        const spokenText = event.results[0][0].transcript;
+        document.getElementById("messageInput").value = spokenText;
+        sendMessage();
     };
 
-    recognition.onerror = event => {
-        setStatus("Microphone समस्या: " + event.error);
+    recognition.onerror = () => {
+        document.getElementById("status").textContent = "माइक्रोफोन में समस्या है।";
     };
 
     recognition.onend = () => {
-        listening = false;
-        mic.classList.remove("listening");
-        mic.textContent = "🎤";
+        setTimeout(() => {
+            document.getElementById("status").textContent = "";
+        }, 1500);
     };
 
-    try {
-        recognition.start();
-    } catch (e) {
-        listening = false;
-        mic.classList.remove("listening");
-        mic.textContent = "🎤";
-        setStatus("Microphone शुरू नहीं हो पाया।");
+    recognition.start();
+}
+
+function speakAnswer(text) {
+    if (!("speechSynthesis" in window)) return;
+
+    window.speechSynthesis.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = document.getElementById("voiceLanguage").value;
+    utterance.rate = 1;
+    utterance.pitch = 1;
+
+    window.speechSynthesis.speak(utterance);
+}
+
+function stopSpeaking() {
+    if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
     }
 }
 
-document.getElementById("voiceEnabled").addEventListener(
-    "change",
-    function() {
-        if (!this.checked) {
-            stopSpeaking();
-            setStatus("Voice Reply बंद है।");
-        } else {
-            setStatus("Voice Reply चालू है।");
-        }
-    }
-);
-
-loadChats();
+renderHistory();
 </script>
 </body>
 </html>
 """
-
 
 @app.route("/")
 def home():
@@ -766,124 +526,78 @@ def home():
 
 @app.route("/chat", methods=["POST"])
 def chat():
-    api_key = os.environ.get("GEMINI_API_KEY")
-
-    if not api_key:
-        return jsonify({
-            "error": "GEMINI_API_KEY Render Environment Variables में सेट नहीं है।"
-        }), 500
-
     data = request.get_json(silent=True) or {}
-    messages = data.get("messages", [])
+    message = data.get("message", "").strip()
 
-    if not isinstance(messages, list) or not messages:
-        return jsonify({"error": "कृपया अपना सवाल लिखें।"}), 400
+    if not message:
+        return jsonify({"error": "Message is empty"}), 400
 
-    contents = []
+    key = os.environ.get("GEMINI_API_KEY")
 
-    for msg in messages[-30:]:
-        if not isinstance(msg, dict):
-            continue
-
-        role = msg.get("role")
-        text = msg.get("text", "")
-
-        if role not in ("user", "assistant"):
-            continue
-
-        if not isinstance(text, str) or not text.strip():
-            continue
-
-        contents.append({
-            "role": "user" if role == "user" else "model",
-            "parts": [{"text": text[:12000]}]
-        })
-
-    if not contents or contents[-1]["role"] != "user":
+    if not key:
         return jsonify({
-            "error": "कृपया पहले अपना सवाल भेजें।"
-        }), 400
+            "error": "GEMINI_API_KEY is not configured on the server."
+        }), 500
 
     url = (
         "https://generativelanguage.googleapis.com/v1beta/"
         "models/gemini-3-flash-preview:generateContent"
     )
 
-    payload = {
-        "systemInstruction": {
-            "parts": [{"text": SYSTEM_INSTRUCTION}]
-        },
-        "contents": contents,
-        "generationConfig": {
-            "temperature": 0.7,
-            "maxOutputTokens": 2048
-        }
-    }
-
     try:
         response = requests.post(
             url,
             headers={
                 "Content-Type": "application/json",
-                "x-goog-api-key": api_key
+                "x-goog-api-key": key
             },
-            json=payload,
-            timeout=90
+            json={
+                "systemInstruction": {
+                    "parts": [{"text": SYSTEM_INSTRUCTION}]
+                },
+                "contents": [
+                    {
+                        "role": "user",
+                        "parts": [{"text": message}]
+                    }
+                ],
+                "generationConfig": {
+                    "temperature": 0.7,
+                    "maxOutputTokens": 2048
+                }
+            },
+            timeout=60
         )
 
-        if response.status_code != 200:
-            try:
-                error_data = response.json()
-                error_message = error_data.get(
-                    "error", {}
-                ).get("message", "Gemini API error")
-            except ValueError:
-                error_message = "Gemini API से जवाब नहीं मिला।"
-
-            return jsonify({"error": error_message}), 502
-
         result = response.json()
-        candidates = result.get("candidates", [])
 
-        if not candidates:
-            return jsonify({
-                "error": "Gemini ने इस बार कोई जवाब नहीं दिया।"
-            }), 502
+        if not response.ok:
+            error_message = result.get("error", {}).get(
+                "message", "Gemini API request failed"
+            )
+            return jsonify({"error": error_message}), response.status_code
 
-        parts = candidates[0].get(
-            "content", {}
-        ).get("parts", [])
-
-        answer = "\n".join(
-            part.get("text", "")
-            for part in parts
-            if isinstance(part, dict) and part.get("text")
-        ).strip()
+        answer = (
+            result.get("candidates", [{}])[0]
+            .get("content", {})
+            .get("parts", [{}])[0]
+            .get("text", "")
+        )
 
         if not answer:
-            answer = "माफ कीजिए, इस बार जवाब खाली मिला।"
+            answer = "माफ़ कीजिए, इस बार मुझे जवाब नहीं मिला।"
 
         return jsonify({"reply": answer})
 
-    except requests.Timeout:
-        return jsonify({
-            "error": "जवाब आने में अधिक समय लग रहा है। फिर कोशिश करें।"
-        }), 504
+    except requests.exceptions.Timeout:
+        return jsonify({"error": "Gemini से जवाब आने में समय लग रहा है। फिर कोशिश करें।"}), 504
 
-    except requests.RequestException:
-        return jsonify({
-            "error": "इंटरनेट या Gemini सर्वर से कनेक्शन में समस्या है।"
-        }), 502
+    except requests.exceptions.RequestException:
+        return jsonify({"error": "Internet या Gemini server से कनेक्शन नहीं हो पाया।"}), 502
 
     except Exception:
-        app.logger.exception("Unexpected chat error")
-        return jsonify({
-            "error": "अभी एक तकनीकी समस्या आई है।"
-        }), 500
+        return jsonify({"error": "Server में समस्या आ गई।"}), 500
 
 
 if __name__ == "__main__":
-    app.run(
-        host="0.0.0.0",
-        port=int(os.environ.get("PORT", 5000))
-    )
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
