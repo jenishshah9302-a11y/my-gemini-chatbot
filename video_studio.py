@@ -137,6 +137,10 @@ def runway_video_create():
         task_id = result.get("id")
         if not task_id:
             return jsonify({"error": "Runway response में task ID नहीं मिला।"}), 502
+        try:
+            _save_job_record(task_id, {"task_id": task_id, "status": result.get("status", "PENDING"), "model": model, "prompt": prompt.strip(), "mode": mode, "quality": quality, "duration": duration, "created_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()})
+        except requests.RequestException:
+            pass
         return jsonify({"task_id": task_id, "status": result.get("status", "PENDING"), "model": model}), 202
     except requests.Timeout:
         return jsonify({"error": "Runway request timeout हुआ।"}), 504
@@ -284,6 +288,26 @@ def runway_video_edit():
     except requests.RequestException:
         return jsonify({"error": "Supabase या Runway API से संपर्क नहीं हो पाया।"}), 502
 
+def _save_job_record(task_id, record):
+    project_url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    secret_key = os.environ.get("SUPABASE_SECRET_KEY", "").strip()
+    if not project_url or not secret_key:
+        return False
+    base = project_url + "/storage/v1"
+    headers = {"apikey": secret_key, "Authorization": "Bearer " + secret_key, "Content-Type": "application/json"}
+    bucket = "mr-shah-videos"
+    created = requests.post(base + "/bucket", headers=headers, json={"id": bucket, "name": bucket, "public": False}, timeout=15)
+    if created.status_code not in (200, 201, 409):
+        check = requests.get(base + "/bucket/" + bucket, headers=headers, timeout=10)
+        if check.status_code != 200:
+            return False
+    path = "jobs/" + re.sub(r"[^A-Za-z0-9_-]", "", task_id) + ".json"
+    upload_headers = dict(headers)
+    upload_headers["x-upsert"] = "true"
+    response = requests.post(base + "/object/" + bucket + "/" + quote(path, safe="/"), headers=upload_headers, data=__import__("json").dumps(record, ensure_ascii=False).encode("utf-8"), timeout=15)
+    return response.ok
+
+
 @video_bp.route("/video/status/<task_id>", methods=["GET"])
 def runway_video_status(task_id):
     studio_code = os.environ.get("VIDEO_STUDIO_ACCESS_CODE", "").strip()
@@ -321,6 +345,10 @@ def runway_video_status(task_id):
                 storage_error = "Could not connect to Supabase Storage or download the video."
             except (ValueError, OSError):
                 storage_error = "Could not process the completed video for Cloud Storage."
+        try:
+            _save_job_record(task_id, {"task_id": task_id, "status": status, "output": output, "model": result.get("model"), "updated_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(), "failure": result.get("failure") or result.get("failureCode")})
+        except requests.RequestException:
+            pass
         return jsonify({
             "status": status,
             "output": output,
@@ -409,6 +437,42 @@ def runway_video_library():
         return jsonify({"items": items})
     except (requests.RequestException, ValueError):
         return jsonify({"error": "Cloud Library से संपर्क या response पढ़ने में समस्या आई।"}), 502
+
+
+@video_bp.route("/video/history", methods=["GET"])
+def runway_video_history():
+    studio_code = os.environ.get("VIDEO_STUDIO_ACCESS_CODE", "").strip()
+    supplied_code = request.headers.get("X-Video-Studio-Code", "")
+    if not studio_code or not hmac.compare_digest(supplied_code, studio_code):
+        return jsonify({"error": "Access code गलत है या सेट नहीं है।"}), 403
+    project_url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    secret_key = os.environ.get("SUPABASE_SECRET_KEY", "").strip()
+    if not project_url or not secret_key:
+        return jsonify({"error": "Cloud History के लिए SUPABASE_URL और SUPABASE_SECRET_KEY जोड़ें।"}), 503
+    base = project_url + "/storage/v1"
+    headers = {"apikey": secret_key, "Authorization": "Bearer " + secret_key, "Content-Type": "application/json"}
+    try:
+        listed = requests.post(base + "/object/list/mr-shah-videos", headers=headers, json={"prefix": "jobs/", "limit": 100, "offset": 0, "sortBy": {"column": "created_at", "order": "desc"}}, timeout=20)
+        if not listed.ok:
+            return jsonify({"error": "Cloud History list नहीं हो सकी।"}), 502
+        items = []
+        for entry in listed.json() or []:
+            name = entry.get("name", "")
+            if not isinstance(name, str) or not name.endswith(".json"):
+                continue
+            path = "jobs/" + name
+            item_response = requests.get(base + "/object/authenticated/mr-shah-videos/" + quote(path, safe="/"), headers=headers, timeout=15)
+            if item_response.ok:
+                try:
+                    item = item_response.json()
+                    if isinstance(item, dict):
+                        items.append(item)
+                except ValueError:
+                    pass
+        items.sort(key=lambda x: x.get("updated_at") or x.get("created_at") or "", reverse=True)
+        return jsonify({"items": items[:100]})
+    except (requests.RequestException, ValueError):
+        return jsonify({"error": "Cloud History से संपर्क नहीं हो पाया।"}), 502
 
 
 def register_video_routes(app):
