@@ -1,6 +1,7 @@
 import os
 import re
 import base64
+import hmac
 import requests
 from flask import Blueprint, jsonify, request, render_template_string
 
@@ -12,6 +13,7 @@ VIDEO_HTML = r"""<!doctype html>
 *{box-sizing:border-box}body{margin:0;background:#0b1020;color:#f5f7ff;font-family:Arial,sans-serif;padding:18px}.panel{max-width:680px;margin:20px auto;background:#14213b;border:1px solid #344463;border-radius:18px;padding:18px}h1{font-size:22px}p,.note{color:#aebbd4;line-height:1.5;font-size:13px}label{display:block;margin:13px 0;color:#c9d6ed;font-size:13px}input,select,textarea{display:block;width:100%;margin-top:6px;background:#202e49;color:white;border:1px solid #405174;border-radius:9px;padding:11px;font:inherit}textarea{min-height:100px}button{width:100%;background:linear-gradient(135deg,#6757f5,#268bdc);border:0;color:white;padding:13px;border-radius:10px;font-weight:bold;font-size:15px}a{color:#8fc8ff}.result{margin-top:14px;overflow-wrap:anywhere}.result video{width:100%;margin-top:10px;border-radius:12px}
 </style></head><body><main class="panel"><a href="/">← Mr Shah AI पर वापस जाएँ</a><h1>🎬 Cloud Video Studio</h1><p>Text-to-Video और Photo-to-Video. Runway Seedance मॉडल पर वीडियो बनेगा। Generate करने से पहले खर्च की पुष्टि आवश्यक है।</p>
 <form id="videoForm">
+<label>Private Studio Access Code<input type="password" id="accessCode" autocomplete="current-password" required placeholder="Railway में सेट किया गया access code"></label>
 <label>वीडियो का विवरण (अधिकतम 1,000 अक्षर)<textarea id="prompt" maxlength="1000" required placeholder="जैसे: भारतीय कैफे का cinematic promotional video, सुबह की golden light..."></textarea></label>
 <label>वीडियो प्रकार<select id="mode"><option value="text">Text to Video</option><option value="image">Photo to Video</option></select></label>
 <label>फोटो (Photo to Video के लिए)<input type="file" id="photo" accept="image/jpeg,image/png,image/webp"></label>
@@ -26,8 +28,8 @@ var form=document.getElementById('videoForm'),result=document.getElementById('re
 function estimate(){var n=Number(document.getElementById('duration').value),high=document.getElementById('quality').value==='high',rate=high?0.68:0.20,min=high?0.80:0.52,cost=Math.max(n*rate,min);document.getElementById('estimate').textContent=(high?'Seedance 2.5 · 1080p · $0.68/sec':'Seedance 2.5 Flash · 720p · $0.20/sec')+'. Estimated total: $'+cost.toFixed(2)+' (minimum $'+min.toFixed(2)+' per generation). Actual charge is confirmed by Runway.';document.getElementById('confirm').checked=false;}
 document.getElementById('duration').addEventListener('change',estimate);document.getElementById('quality').addEventListener('change',estimate);estimate();
 function wait(ms){return new Promise(function(resolve){setTimeout(resolve,ms);});}
-async function poll(id){for(var i=0;i<90;i++){await wait(5000);var r=await fetch('/video/status/'+encodeURIComponent(id));var d=await r.json();if(!r.ok)throw new Error(d.error||'Status check failed');var s=String(d.status||'PROCESSING').toUpperCase();result.textContent='Video status: '+s;if(s==='SUCCEEDED'){var url=(d.output||[])[0];if(url){result.innerHTML='';var a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent='▶ वीडियो खोलें / डाउनलोड करें';result.appendChild(a);var v=document.createElement('video');v.controls=true;v.src=url;result.appendChild(v);var p=document.createElement('p');p.textContent='यह Runway का अस्थायी output link है; स्थायी Cloud Library में अभी सेव नहीं है।';result.appendChild(p);}return;}if(s==='FAILED'||s==='CANCELLED')throw new Error(d.failure||'Generation '+s);}result.textContent='वीडियो अभी बन रहा है। Task ID: '+id+'. कुछ देर बाद status फिर जाँचें।';}
-form.addEventListener('submit',async function(e){e.preventDefault();var prompt=document.getElementById('prompt').value.trim(),mode=document.getElementById('mode').value,file=document.getElementById('photo').files[0],high=document.getElementById('quality').value==='high',duration=Number(document.getElementById('duration').value),cost=Math.max(duration*(high?0.68:0.20),high?0.80:0.52);if(!prompt){alert('वीडियो का विवरण लिखें।');return;}if(mode==='image'&&!file){alert('Photo to Video के लिए फोटो चुनें।');return;}if(file&&(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024)){alert('JPG, PNG या WEBP फोटो चुनें, अधिकतम 10 MB।');return;}if(!document.getElementById('confirm').checked){alert('पहले खर्च की पुष्टि वाला checkbox चुनें।');return;}if(!window.confirm('Runway का अनुमानित खर्च $'+cost.toFixed(2)+' है। जारी रखने पर Runway credits कटेंगे। क्या आप अनुमति देते हैं?'))return;var imageData='';if(file)imageData=await new Promise(function(resolve,reject){var fr=new FileReader();fr.onload=function(){resolve(fr.result);};fr.onerror=reject;fr.readAsDataURL(file);});var btn=document.getElementById('submit');btn.disabled=true;result.textContent='Runway पर task शुरू हो रहा है...';try{var r=await fetch('/video/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:prompt,mode:mode,quality:high?'high':'fast',duration:duration,ratio:document.getElementById('ratio').value,image_data:imageData,confirm_cost:true})});var d=await r.json();if(!r.ok)throw new Error(d.error||'Generation start failed');result.textContent='Task started: '+d.task_id;await poll(d.task_id);}catch(err){result.textContent='समस्या: '+err.message;}finally{btn.disabled=false;}});
+async function poll(id){for(var i=0;i<90;i++){await wait(5000);var r=await fetch('/video/status/'+encodeURIComponent(id),{headers:{'X-Video-Studio-Code':document.getElementById('accessCode').value}});var d=await r.json();if(!r.ok)throw new Error(d.error||'Status check failed');var s=String(d.status||'PROCESSING').toUpperCase();result.textContent='Video status: '+s;if(s==='SUCCEEDED'){var url=(d.output||[])[0];if(url){result.innerHTML='';var a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent='▶ वीडियो खोलें / डाउनलोड करें';result.appendChild(a);var v=document.createElement('video');v.controls=true;v.src=url;result.appendChild(v);var p=document.createElement('p');p.textContent='यह Runway का अस्थायी output link है; स्थायी Cloud Library में अभी सेव नहीं है।';result.appendChild(p);}return;}if(s==='FAILED'||s==='CANCELLED')throw new Error(d.failure||'Generation '+s);}result.textContent='वीडियो अभी बन रहा है। Task ID: '+id+'. कुछ देर बाद status फिर जाँचें।';}
+form.addEventListener('submit',async function(e){e.preventDefault();var prompt=document.getElementById('prompt').value.trim(),mode=document.getElementById('mode').value,file=document.getElementById('photo').files[0],high=document.getElementById('quality').value==='high',duration=Number(document.getElementById('duration').value),cost=Math.max(duration*(high?0.68:0.20),high?0.80:0.52);if(!prompt){alert('वीडियो का विवरण लिखें।');return;}if(mode==='image'&&!file){alert('Photo to Video के लिए फोटो चुनें।');return;}if(file&&(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024)){alert('JPG, PNG या WEBP फोटो चुनें, अधिकतम 10 MB।');return;}if(!document.getElementById('confirm').checked){alert('पहले खर्च की पुष्टि वाला checkbox चुनें।');return;}if(!window.confirm('Runway का अनुमानित खर्च $'+cost.toFixed(2)+' है। जारी रखने पर Runway credits कटेंगे। क्या आप अनुमति देते हैं?'))return;var imageData='';if(file)imageData=await new Promise(function(resolve,reject){var fr=new FileReader();fr.onload=function(){resolve(fr.result);};fr.onerror=reject;fr.readAsDataURL(file);});var btn=document.getElementById('submit');btn.disabled=true;result.textContent='Runway पर task शुरू हो रहा है...';try{var r=await fetch('/video/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:prompt,mode:mode,quality:high?'high':'fast',duration:duration,ratio:document.getElementById('ratio').value,image_data:imageData,access_code:document.getElementById('accessCode').value,confirm_cost:true})});var d=await r.json();if(!r.ok)throw new Error(d.error||'Generation start failed');result.textContent='Task started: '+d.task_id;await poll(d.task_id);}catch(err){result.textContent='समस्या: '+err.message;}finally{btn.disabled=false;}});
 </script></body></html>"""
 
 
@@ -38,6 +40,13 @@ def video_studio():
 
 @video_bp.route("/video/create", methods=["POST"])
 def runway_video_create():
+    studio_code = os.environ.get("VIDEO_STUDIO_ACCESS_CODE", "").strip()
+    supplied_code = str((request.get_json(silent=True) or {}).get("access_code", ""))
+    if not studio_code:
+        return jsonify({"error": "सुरक्षा के लिए Railway Variables में VIDEO_STUDIO_ACCESS_CODE सेट करना जरूरी है।"}), 503
+    if not hmac.compare_digest(supplied_code, studio_code):
+        return jsonify({"error": "Access code गलत है।"}), 403
+
     api_key = os.environ.get("RUNWAYML_API_SECRET", "").strip()
     if not api_key:
         return jsonify({"error": "Cloud Video API अभी कनेक्ट नहीं है। Railway Variables में RUNWAYML_API_SECRET जोड़ें।"}), 503
@@ -133,6 +142,12 @@ def runway_video_create():
 
 @video_bp.route("/video/status/<task_id>", methods=["GET"])
 def runway_video_status(task_id):
+    studio_code = os.environ.get("VIDEO_STUDIO_ACCESS_CODE", "").strip()
+    supplied_code = request.headers.get("X-Video-Studio-Code", "")
+    if not studio_code:
+        return jsonify({"error": "सुरक्षा के लिए Railway Variables में VIDEO_STUDIO_ACCESS_CODE सेट करना जरूरी है।"}), 503
+    if not hmac.compare_digest(supplied_code, studio_code):
+        return jsonify({"error": "Access code गलत है।"}), 403
     api_key = os.environ.get("RUNWAYML_API_SECRET", "").strip()
     if not api_key:
         return jsonify({"error": "Cloud Video API अभी कनेक्ट नहीं है।"}), 503
