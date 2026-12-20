@@ -296,6 +296,17 @@ def runway_video_library():
         "Content-Type": "application/json"
     }
     try:
+        created = requests.post(
+            base + "/bucket",
+            headers=headers,
+            json={"id": bucket, "name": bucket, "public": False},
+            timeout=20
+        )
+        if created.status_code not in (200, 201, 409):
+            check = requests.get(base + "/bucket/" + bucket, headers=headers, timeout=15)
+            if check.status_code != 200:
+                return jsonify({"error": "Private Supabase bucket बन या verify नहीं हो सका।"}), 502
+
         listed = requests.post(
             base + "/object/list/" + bucket,
             headers=headers,
