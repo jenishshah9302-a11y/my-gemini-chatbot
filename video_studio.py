@@ -2,6 +2,9 @@ import os
 import re
 import base64
 import hmac
+import tempfile
+import uuid
+from urllib.parse import quote
 import requests
 from flask import Blueprint, jsonify, request, render_template_string
 
@@ -28,7 +31,7 @@ var form=document.getElementById('videoForm'),result=document.getElementById('re
 function estimate(){var n=Number(document.getElementById('duration').value),high=document.getElementById('quality').value==='high',rate=high?0.68:0.20,min=high?0.80:0.52,cost=Math.max(n*rate,min);document.getElementById('estimate').textContent=(high?'Seedance 2.5 · 1080p · $0.68/sec':'Seedance 2.5 Flash · 720p · $0.20/sec')+'. Estimated total: $'+cost.toFixed(2)+' (minimum $'+min.toFixed(2)+' per generation). Actual charge is confirmed by Runway.';document.getElementById('confirm').checked=false;}
 document.getElementById('duration').addEventListener('change',estimate);document.getElementById('quality').addEventListener('change',estimate);estimate();
 function wait(ms){return new Promise(function(resolve){setTimeout(resolve,ms);});}
-async function poll(id){for(var i=0;i<90;i++){await wait(5000);var r=await fetch('/video/status/'+encodeURIComponent(id),{headers:{'X-Video-Studio-Code':document.getElementById('accessCode').value}});var d=await r.json();if(!r.ok)throw new Error(d.error||'Status check failed');var s=String(d.status||'PROCESSING').toUpperCase();result.textContent='Video status: '+s;if(s==='SUCCEEDED'){var url=(d.output||[])[0];if(url){result.innerHTML='';var a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent='▶ वीडियो खोलें / डाउनलोड करें';result.appendChild(a);var v=document.createElement('video');v.controls=true;v.src=url;result.appendChild(v);var p=document.createElement('p');p.textContent='यह Runway का अस्थायी output link है; स्थायी Cloud Library में अभी सेव नहीं है।';result.appendChild(p);}return;}if(s==='FAILED'||s==='CANCELLED')throw new Error(d.failure||'Generation '+s);}result.textContent='वीडियो अभी बन रहा है। Task ID: '+id+'. कुछ देर बाद status फिर जाँचें।';}
+async function poll(id){for(var i=0;i<90;i++){await wait(5000);var r=await fetch('/video/status/'+encodeURIComponent(id),{headers:{'X-Video-Studio-Code':document.getElementById('accessCode').value}});var d=await r.json();if(!r.ok)throw new Error(d.error||'Status check failed');var s=String(d.status||'PROCESSING').toUpperCase();result.textContent='Video status: '+s;if(s==='SUCCEEDED'){var url=d.storage_url||(d.output||[])[0];if(url){result.innerHTML='';var a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent='▶ वीडियो खोलें / डाउनलोड करें';result.appendChild(a);var v=document.createElement('video');v.controls=true;v.src=url;result.appendChild(v);var p=document.createElement('p');p.textContent='यह Runway का अस्थायी output link है; स्थायी Cloud Library में अभी सेव नहीं है।';result.appendChild(p);}return;}if(s==='FAILED'||s==='CANCELLED')throw new Error(d.failure||'Generation '+s);}result.textContent='वीडियो अभी बन रहा है। Task ID: '+id+'. कुछ देर बाद status फिर जाँचें।';}
 form.addEventListener('submit',async function(e){e.preventDefault();var prompt=document.getElementById('prompt').value.trim(),mode=document.getElementById('mode').value,file=document.getElementById('photo').files[0],high=document.getElementById('quality').value==='high',duration=Number(document.getElementById('duration').value),cost=Math.max(duration*(high?0.68:0.20),high?0.80:0.52);if(!prompt){alert('वीडियो का विवरण लिखें।');return;}if(mode==='image'&&!file){alert('Photo to Video के लिए फोटो चुनें।');return;}if(file&&(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>3.3*1024*1024)){alert('JPG, PNG या WEBP फोटो चुनें, अधिकतम 3.3 MB (Runway की सीमा के अनुसार)।');return;}if(!document.getElementById('confirm').checked){alert('पहले खर्च की पुष्टि वाला checkbox चुनें।');return;}if(!window.confirm('Runway का अनुमानित खर्च $'+cost.toFixed(2)+' है। जारी रखने पर Runway credits कटेंगे। क्या आप अनुमति देते हैं?'))return;var imageData='';if(file)imageData=await new Promise(function(resolve,reject){var fr=new FileReader();fr.onload=function(){resolve(fr.result);};fr.onerror=reject;fr.readAsDataURL(file);});var btn=document.getElementById('submit');btn.disabled=true;result.textContent='Runway पर task शुरू हो रहा है...';try{var r=await fetch('/video/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:prompt,mode:mode,quality:high?'high':'fast',duration:duration,ratio:document.getElementById('ratio').value,image_data:imageData,access_code:document.getElementById('accessCode').value,confirm_cost:true})});var d=await r.json();if(!r.ok)throw new Error(d.error||'Generation start failed');result.textContent='Task started: '+d.task_id;await poll(d.task_id);}catch(err){result.textContent='समस्या: '+err.message;}finally{btn.disabled=false;}});
 </script></body></html>"""
 
@@ -140,6 +143,86 @@ def runway_video_create():
         return jsonify({"error": "Runway से मान्य JSON response नहीं मिला।"}), 502
 
 
+def _save_video_to_supabase(source_url, task_id):
+    """Save a completed Runway video in a private Supabase Storage bucket."""
+    project_url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    secret_key = os.environ.get("SUPABASE_SECRET_KEY", "").strip()
+    if not project_url or not secret_key:
+        return None, "Supabase storage variables are not configured."
+
+    bucket = "mr-shah-videos"
+    headers = {
+        "apikey": secret_key,
+        "Authorization": "Bearer " + secret_key,
+        "Content-Type": "application/json"
+    }
+    base = project_url + "/storage/v1"
+
+    # Ensure a private bucket exists. The secret key is used only server-side.
+    created = requests.post(
+        base + "/bucket",
+        headers=headers,
+        json={"id": bucket, "name": bucket, "public": False},
+        timeout=20
+    )
+    if created.status_code not in (200, 201, 409):
+        # Some Storage versions report an existing bucket as HTTP 400.
+        check = requests.get(base + "/bucket/" + bucket, headers=headers, timeout=15)
+        if check.status_code != 200:
+            return None, "Could not create or verify the private Supabase bucket."
+
+    # Download only the trusted HTTPS output URL returned by Runway.
+    if not isinstance(source_url, str) or not source_url.startswith("https://"):
+        return None, "Runway did not return a valid HTTPS video URL."
+
+    with requests.get(source_url, stream=True, timeout=(20, 180)) as video_response:
+        video_response.raise_for_status()
+        length = int(video_response.headers.get("Content-Length") or 0)
+        max_bytes = 200 * 1024 * 1024
+        if length and length > max_bytes:
+            return None, "Video exceeds the 200 MB Cloud Library upload limit."
+        total = 0
+        with tempfile.NamedTemporaryFile(suffix=".mp4") as temp_file:
+            for chunk in video_response.iter_content(chunk_size=1024 * 1024):
+                if not chunk:
+                    continue
+                total += len(chunk)
+                if total > max_bytes:
+                    return None, "Video exceeds the 200 MB Cloud Library upload limit."
+                temp_file.write(chunk)
+            temp_file.flush()
+            object_path = "generated/" + re.sub(r"[^A-Za-z0-9_-]", "", task_id) + ".mp4"
+            upload_url = base + "/object/" + bucket + "/" + quote(object_path, safe="/")
+            upload_headers = dict(headers)
+            upload_headers["Content-Type"] = "video/mp4"
+            upload_headers["x-upsert"] = "true"
+            with open(temp_file.name, "rb") as video_file:
+                uploaded = requests.post(
+                    upload_url,
+                    headers=upload_headers,
+                    data=video_file,
+                    timeout=(20, 240)
+                )
+            if not uploaded.ok:
+                return None, "Supabase Storage upload failed: " + uploaded.text[:300]
+
+    # Private bucket: return a time-limited signed URL, not a public URL.
+    signed = requests.post(
+        base + "/object/sign/" + bucket + "/" + quote(object_path, safe="/"),
+        headers=headers,
+        json={"expiresIn": 604800},
+        timeout=20
+    )
+    if not signed.ok:
+        return None, "Video was uploaded, but a signed download link could not be created."
+    signed_path = (signed.json() or {}).get("signedURL")
+    if not signed_path:
+        return None, "Video was uploaded, but Supabase returned no signed URL."
+    if signed_path.startswith("http://") or signed_path.startswith("https://"):
+        return signed_path, None
+    return project_url + "/storage/v1" + (signed_path if signed_path.startswith("/") else "/" + signed_path), None
+
+
 @video_bp.route("/video/status/<task_id>", methods=["GET"])
 def runway_video_status(task_id):
     studio_code = os.environ.get("VIDEO_STUDIO_ACCESS_CODE", "").strip()
@@ -166,9 +249,22 @@ def runway_video_status(task_id):
         if not response.ok:
             detail = result.get("error", {}).get("message") if isinstance(result.get("error"), dict) else result.get("error")
             return jsonify({"error": detail or result.get("message") or "Task status नहीं मिल पाया।"}), response.status_code
+        output = result.get("output", []) or []
+        storage_url = None
+        storage_error = None
+        status = str(result.get("status", "PROCESSING")).upper()
+        if status == "SUCCEEDED" and output:
+            try:
+                storage_url, storage_error = _save_video_to_supabase(output[0], task_id)
+            except requests.RequestException:
+                storage_error = "Could not connect to Supabase Storage or download the video."
+            except (ValueError, OSError):
+                storage_error = "Could not process the completed video for Cloud Storage."
         return jsonify({
-            "status": result.get("status", "PROCESSING"),
-            "output": result.get("output", []),
+            "status": status,
+            "output": output,
+            "storage_url": storage_url,
+            "storage_error": storage_error,
             "failure": result.get("failure") or result.get("failureCode")
         })
     except requests.RequestException:
