@@ -14,8 +14,10 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.enums import TA_LEFT
 from xml.sax.saxutils import escape
+from video_studio import register_video_routes
 
 app = Flask(__name__)
+register_video_routes(app)
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 app.config["JSON_SORT_KEYS"] = False
 logging.basicConfig(level=logging.INFO)
@@ -88,7 +90,7 @@ button:disabled{opacity:.5}
 <header>
 <div class="brand"><div class="logo">🤖</div><div><h1>Mr Shah AI</h1><div class="sub">Your personal AI assistant</div></div></div>
 <button class="newchat" onclick="newChat()">＋ New Chat</button>
-</header>
+</header><div style='padding:10px 14px;background:#121d34;border-bottom:1px solid #26314c'><a href='/video-studio' style='color:#dce7ff;text-decoration:none;font-weight:bold'>🎬 Cloud Video Studio खोलें</a></div>
 <main class="chat" id="chat">
 <div class="welcome" id="welcome">
 <div class="big">🤖</div>
