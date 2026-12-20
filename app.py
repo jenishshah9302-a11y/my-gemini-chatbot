@@ -127,7 +127,7 @@ button:disabled{opacity:.5}
 <button onclick="downloadLastPDF()">📄 जवाब का PDF डाउनलोड</button>
 <button onclick="clearSavedHistory()">🧹 History साफ करें</button>
 </div>
-<div class="hint">JPG, PNG, WEBP या PDF · अधिकतम 15 MB · वीडियो generation इस संस्करण में उपलब्ध नहीं</div>
+<div class="hint">JPG, PNG, WEBP या PDF · अधिकतम 15 MB · 🎬 Cloud Video Studio में Text-to-Video और Photo-to-Video</div>
 </div>
 </div>
 <script>
