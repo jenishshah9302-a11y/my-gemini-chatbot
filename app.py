@@ -106,6 +106,14 @@ button:disabled{opacity:.5}
 </div>
 <div class="options">
 <label><input type="checkbox" id="voiceReply" checked> Voice Reply</label>
+<label>AI Provider
+<select id="provider" onchange="toggleModel()">
+<option value="gemini">Gemini (फोटो/PDF सहित)</option>
+<option value="openrouter">OpenRouter (अलग API key आवश्यक)</option>
+</select></label>
+<label id="modelWrap" style="display:none">OpenRouter Model
+<input id="model" value="openai/gpt-4o-mini" style="width:150px;background:#202e49;color:white;border:1px solid #405174;border-radius:9px;padding:7px">
+</label>
 <select id="language">
 <option value="hi-IN">Hindi</option>
 <option value="gu-IN">Gujarati</option>
@@ -127,7 +135,8 @@ function saveHistory(){try{localStorage.setItem('mrshah_history',JSON.stringify(
 function addMessage(role,text,filename=''){const w=document.getElementById('welcome');if(w)w.remove();const wrap=document.createElement('div');wrap.className='message '+role;const name=document.createElement('div');name.className='name';name.textContent=role==='user'?'You':'Mr Shah AI 🤖';const bubble=document.createElement('div');bubble.className='bubble';bubble.textContent=text;wrap.appendChild(name);if(filename){const tag=document.createElement('div');tag.className='filetag';tag.textContent='📎 '+filename;wrap.appendChild(tag);}wrap.appendChild(bubble);chat.appendChild(wrap);chat.scrollTop=chat.scrollHeight;return wrap;}
 fileInput.addEventListener('change',()=>{currentFile=fileInput.files[0]||null;if(!currentFile){selected.style.display='none';return;}const allowed=['image/jpeg','image/png','image/webp','application/pdf'];if(!allowed.includes(currentFile.type)){alert('केवल JPG, PNG, WEBP या PDF चुनें।');fileInput.value='';currentFile=null;selected.style.display='none';return;}if(currentFile.size>15*1024*1024){alert('फाइल 15 MB से छोटी होनी चाहिए।');fileInput.value='';currentFile=null;selected.style.display='none';return;}selected.textContent='📎 '+currentFile.name+' (चुनी गई)';selected.style.display='block';});
 function speak(t){if(!document.getElementById('voiceReply').checked||!('speechSynthesis'in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=document.getElementById('language').value;u.rate=1;window.speechSynthesis.speak(u);}
-async function sendMessage(){const message=input.value.trim();if(!message&&!currentFile)return;const file=currentFile,filename=file?file.name:'';addMessage('user',message||'इस फाइल को देखकर समझाइए।',filename);history.push({role:'user',text:message||'इस फाइल को देखकर समझाइए।'});saveHistory();input.value='';input.style.height='auto';sendButton.disabled=true;const typing=document.createElement('div');typing.className='typing';typing.textContent='Mr Shah AI जवाब तैयार कर रहा है...';chat.appendChild(typing);const form=new FormData();form.append('message',message||'इस अपलोड की गई फाइल को देखकर समझाइए।');form.append('history',JSON.stringify(history.slice(-12,-1)));if(file)form.append('file',file);try{const r=await fetch('/chat',{method:'POST',body:form});let d={};try{d=await r.json();}catch(e){}typing.remove();if(!r.ok)throw new Error(d.error||'Server error');lastReply=d.reply||'मुझे कोई जवाब नहीं मिला।';addMessage('bot',lastReply);history.push({role:'model',text:lastReply});saveHistory();speak(lastReply);currentFile=null;fileInput.value='';selected.style.display='none';}catch(e){typing.remove();addMessage('bot','माफ कीजिए, समस्या आई: '+e.message);}finally{sendButton.disabled=false;input.focus();}}
+async function sendMessage(){const message=input.value.trim();if(!message&&!currentFile)return;const file=currentFile,filename=file?file.name:'';addMessage('user',message||'इस फाइल को देखकर समझाइए।',filename);history.push({role:'user',text:message||'इस फाइल को देखकर समझाइए।'});saveHistory();input.value='';input.style.height='auto';sendButton.disabled=true;const typing=document.createElement('div');typing.className='typing';typing.textContent='Mr Shah AI जवाब तैयार कर रहा है...';chat.appendChild(typing);const form=new FormData();form.append('message',message||'इस अपलोड की गई फाइल को देखकर समझाइए।');form.append('history',JSON.stringify(history.slice(-12,-1)));form.append('provider',document.getElementById('provider').value);form.append('model',document.getElementById('model').value.trim());if(file)form.append('file',file);try{const r=await fetch('/chat',{method:'POST',body:form});let d={};try{d=await r.json();}catch(e){}typing.remove();if(!r.ok)throw new Error(d.error||'Server error');lastReply=d.reply||'मुझे कोई जवाब नहीं मिला।';addMessage('bot',lastReply);history.push({role:'model',text:lastReply});saveHistory();speak(lastReply);currentFile=null;fileInput.value='';selected.style.display='none';}catch(e){typing.remove();addMessage('bot','माफ कीजिए, समस्या आई: '+e.message);}finally{sendButton.disabled=false;input.focus();}}
+function toggleModel(){document.getElementById('modelWrap').style.display=document.getElementById('provider').value==='openrouter'?'inline-flex':'none';}
 function newChat(){if(!confirm('नई बातचीत शुरू करें?'))return;history=[];lastReply='';saveHistory();chat.innerHTML='<div class="welcome" id="welcome"><div class="big">🤖</div><h2>नमस्ते! मैं Mr Shah AI हूँ</h2><p>आप मुझसे हिंदी, गुजराती या English में बात कर सकते हैं। फोटो या PDF भेजकर भी सवाल पूछ सकते हैं।</p></div>';input.value='';currentFile=null;fileInput.value='';selected.style.display='none';if(window.speechSynthesis)window.speechSynthesis.cancel();}
 function clearSavedHistory(){if(!confirm('क्या आप इस ब्राउज़र की सेव की गई बातचीत मिटाना चाहते हैं?'))return;history=[];saveHistory();newChat();}
 function downloadLastPDF(){if(!lastReply){alert('पहले AI से जवाब प्राप्त करें।');return;}fetch('/make-pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:lastReply})}).then(async r=>{if(!r.ok){let d=await r.json();throw new Error(d.error||'PDF नहीं बन पाया');}return r.blob();}).then(blob=>{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='Mr-Shah-AI-Reply.pdf';a.click();URL.revokeObjectURL(u);}).catch(e=>alert(e.message));}
@@ -175,9 +184,16 @@ def chat():
     if not message and not uploaded:
         return jsonify({"error": "कृपया सवाल या फाइल भेजें।"}), 400
 
+    provider = request.form.get("provider", "gemini").strip().lower()
+    if provider not in ("gemini", "openrouter"):
+        return jsonify({"error": "चुना गया AI provider मान्य नहीं है।"}), 400
+
     key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not key:
-        return jsonify({"error": "GEMINI_API_KEY Render Environment में सेट नहीं है।"}), 500
+    openrouter_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+    if provider == "gemini" and not key:
+        return jsonify({"error": "GEMINI_API_KEY Railway Variables में सेट नहीं है।"}), 500
+    if provider == "openrouter" and not openrouter_key:
+        return jsonify({"error": "OpenRouter चालू करने के लिए Railway Variables में OPENROUTER_API_KEY जोड़ें। Gemini अभी भी बिना बदलाव काम करेगा।"}), 400
 
     parts = []
     if uploaded and uploaded.filename:
@@ -215,6 +231,36 @@ def chat():
 
     parts.append({"text": message or "कृपया इस अपलोड की गई फाइल को समझकर मेरे सवाल का जवाब दें।"})
     contents.append({"role": "user", "parts": parts})
+
+    if provider == "openrouter":
+        if uploaded and uploaded.filename:
+            return jsonify({"error": "फोटो/PDF विश्लेषण के लिए Gemini provider चुनें। OpenRouter पर अभी text chat उपलब्ध है।"}), 400
+        selected_model = request.form.get("model", "openai/gpt-4o-mini").strip()[:150] or "openai/gpt-4o-mini"
+        messages = [{"role": "system", "content": SYSTEM_INSTRUCTION}]
+        if isinstance(previous, list):
+            for item in previous[-12:]:
+                if isinstance(item, dict) and item.get("role") in ("user", "model") and isinstance(item.get("text"), str):
+                    messages.append({"role": "assistant" if item["role"] == "model" else "user", "content": item["text"][:5000]})
+        messages.append({"role": "user", "content": message})
+        try:
+            response = requests.post(
+                "https://openrouter.ai/api/v1/chat/completions",
+                headers={"Authorization": f"Bearer {openrouter_key}", "Content-Type": "application/json", "HTTP-Referer": os.environ.get("APP_URL", "https://my-gemini-chatbot-production.up.railway.app"), "X-Title": "Mr Shah AI"},
+                json={"model": selected_model, "messages": messages, "temperature": 0.7, "max_tokens": 2048},
+                timeout=120
+            )
+            result = response.json()
+            if not response.ok:
+                detail = result.get("error", {}).get("message", "OpenRouter API में समस्या आई।")
+                return jsonify({"error": detail}), 502
+            answer = result.get("choices", [{}])[0].get("message", {}).get("content", "")
+            return jsonify({"reply": answer or "मुझे इस बार जवाब नहीं मिला।"})
+        except requests.Timeout:
+            return jsonify({"error": "OpenRouter से जवाब आने में अधिक समय लगा।"}), 504
+        except requests.RequestException:
+            return jsonify({"error": "OpenRouter से कनेक्शन नहीं हो पाया।"}), 502
+        except (ValueError, KeyError, IndexError, TypeError):
+            return jsonify({"error": "OpenRouter से सही जवाब नहीं मिला।"}), 502
 
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
     try:
