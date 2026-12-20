@@ -225,6 +225,64 @@ def _save_video_to_supabase(source_url, task_id):
     return project_url + "/storage/v1" + (signed_path if signed_path.startswith("/") else "/" + signed_path), None
 
 
+@video_bp.route("/video/edit", methods=["POST"])
+def runway_video_edit():
+    data = request.get_json(silent=True) or {}
+    studio_code = os.environ.get("VIDEO_STUDIO_ACCESS_CODE", "").strip()
+    if not studio_code or not hmac.compare_digest(str(data.get("access_code", "")), studio_code):
+        return jsonify({"error": "Studio Access Code गलत है या सेट नहीं है।"}), 403
+    if data.get("confirm_cost") is not True:
+        return jsonify({"error": "Paid video edit की पुष्टि जरूरी है।"}), 400
+    prompt = data.get("prompt", "")
+    video_data = data.get("video_data", "")
+    match = re.fullmatch(r"data:video/mp4;base64,([A-Za-z0-9+/=]+)", video_data) if isinstance(video_data, str) else None
+    if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 1000 or not match or len(video_data) > 6 * 1024 * 1024:
+        return jsonify({"error": "1,000 अक्षरों तक edit निर्देश और अधिकतम 4 MB MP4 वीडियो जरूरी है।"}), 400
+    try:
+        raw = base64.b64decode(match.group(1), validate=True)
+    except Exception:
+        return jsonify({"error": "MP4 वीडियो पढ़ा नहीं जा सका।"}), 400
+    if b"ftyp" not in raw[:32]:
+        return jsonify({"error": "यह valid MP4 file नहीं है।"}), 400
+    project_url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    secret_key = os.environ.get("SUPABASE_SECRET_KEY", "").strip()
+    api_key = os.environ.get("RUNWAYML_API_SECRET", "").strip()
+    if not project_url or not secret_key:
+        return jsonify({"error": "Video editing के लिए SUPABASE_URL और SUPABASE_SECRET_KEY Railway में जोड़ें।"}), 503
+    if not api_key:
+        return jsonify({"error": "RUNWAYML_API_SECRET सेट नहीं है।"}), 503
+    base = project_url + "/storage/v1"
+    headers = {"apikey": secret_key, "Authorization": "Bearer " + secret_key, "Content-Type": "application/json"}
+    try:
+        bucket = "mr-shah-videos"
+        created = requests.post(base + "/bucket", headers=headers, json={"id": bucket, "name": bucket, "public": False}, timeout=20)
+        if created.status_code not in (200, 201, 409):
+            check = requests.get(base + "/bucket/" + bucket, headers=headers, timeout=15)
+            if check.status_code != 200:
+                return jsonify({"error": "Private Supabase bucket verify नहीं हुआ।"}), 502
+        object_path = "inputs/" + uuid.uuid4().hex + ".mp4"
+        upload_headers = dict(headers)
+        upload_headers["Content-Type"] = "video/mp4"
+        uploaded = requests.post(base + "/object/" + bucket + "/" + quote(object_path, safe="/"), headers=upload_headers, data=raw, timeout=60)
+        if not uploaded.ok:
+            return jsonify({"error": "Source video को सुरक्षित storage में upload नहीं कर पाए।"}), 502
+        signed = requests.post(base + "/object/sign/" + bucket + "/" + quote(object_path, safe="/"), headers=headers, json={"expiresIn": 3600}, timeout=20)
+        if not signed.ok or not (signed.json() or {}).get("signedURL"):
+            return jsonify({"error": "Temporary secure video URL नहीं बन सका।"}), 502
+        signed_path = signed.json()["signedURL"]
+        video_url = signed_path if signed_path.startswith(("https://", "http://")) else project_url + "/storage/v1" + (signed_path if signed_path.startswith("/") else "/" + signed_path)
+        response = requests.post("https://api.dev.runwayml.com/v1/video_to_video", headers={"Authorization": "Bearer " + api_key, "X-Runway-Version": "2024-11-06", "Content-Type": "application/json"}, json={"model": "seedance2_5", "promptVideo": video_url, "promptText": prompt.strip(), "mode": "edit", "duration": "auto", "outputFormat": "mp4"}, timeout=45)
+        result = response.json()
+        if not response.ok:
+            detail = result.get("error", {}).get("message") if isinstance(result.get("error"), dict) else result.get("message")
+            return jsonify({"error": str(detail or "Runway ने edit request स्वीकार नहीं की।")[:400]}), 502
+        task_id = result.get("id")
+        if not task_id:
+            return jsonify({"error": "Runway response में Task ID नहीं मिला।"}), 502
+        return jsonify({"task_id": task_id, "status": result.get("status", "PENDING")}), 202
+    except requests.RequestException:
+        return jsonify({"error": "Supabase या Runway API से संपर्क नहीं हो पाया।"}), 502
+
 @video_bp.route("/video/status/<task_id>", methods=["GET"])
 def runway_video_status(task_id):
     studio_code = os.environ.get("VIDEO_STUDIO_ACCESS_CODE", "").strip()
