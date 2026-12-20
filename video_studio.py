@@ -311,6 +311,10 @@ def runway_video_edit():
         task_id = result.get("id")
         if not task_id:
             return jsonify({"error": "Runway response में Task ID नहीं मिला।"}), 502
+        try:
+            _save_job_record(task_id, {"task_id": task_id, "status": result.get("status", "PENDING"), "model": "seedance2_5", "prompt": prompt.strip(), "mode": "edit", "created_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()})
+        except requests.RequestException:
+            pass
         return jsonify({"task_id": task_id, "status": result.get("status", "PENDING")}), 202
     except requests.RequestException:
         return jsonify({"error": "Supabase या Runway API से संपर्क नहीं हो पाया।"}), 502
