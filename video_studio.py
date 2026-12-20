@@ -25,12 +25,13 @@ VIDEO_HTML = r"""<!doctype html>
 <label>Aspect ratio<select id="ratio"><option value="16:9">Landscape 16:9</option><option value="9:16">Portrait 9:16 (Reels/Shorts)</option><option value="1:1">Square</option></select></label>
 <p id="estimate" class="note"></p>
 <label><input type="checkbox" id="confirm" style="display:inline;width:auto"> मैंने अनुमानित खर्च पढ़ लिया है और इस generation की अनुमति देता/देती हूँ।</label>
-<button id="submit" type="submit">✨ Generate Video</button></form><div class="result" id="result" aria-live="polite"></div></main>
+<button id="submit" type="submit">✨ Generate Video</button></form><button type="button" id="libraryButton" onclick="loadLibrary()" style="margin-top:12px;background:#263858">☁️ मेरी Cloud Library खोलें</button><div id="library" class="result" aria-live="polite"></div><div class="result" id="result" aria-live="polite"></div></main>
 <script>
 var form=document.getElementById('videoForm'),result=document.getElementById('result');
 function estimate(){var n=Number(document.getElementById('duration').value),high=document.getElementById('quality').value==='high',rate=high?0.68:0.20,min=high?0.80:0.52,cost=Math.max(n*rate,min);document.getElementById('estimate').textContent=(high?'Seedance 2.5 · 1080p · $0.68/sec':'Seedance 2.5 Flash · 720p · $0.20/sec')+'. Estimated total: $'+cost.toFixed(2)+' (minimum $'+min.toFixed(2)+' per generation). Actual charge is confirmed by Runway.';document.getElementById('confirm').checked=false;}
 document.getElementById('duration').addEventListener('change',estimate);document.getElementById('quality').addEventListener('change',estimate);estimate();
 function wait(ms){return new Promise(function(resolve){setTimeout(resolve,ms);});}
+async function loadLibrary(){var box=document.getElementById('library'),code=document.getElementById('accessCode').value.trim(),btn=document.getElementById('libraryButton');if(!code){box.textContent='पहले अपना Private Studio Access Code भरें।';return;}btn.disabled=true;box.textContent='Cloud Library लोड हो रही है...';try{var r=await fetch('/video/library',{headers:{'X-Video-Studio-Code':code}}),d=await r.json();if(!r.ok)throw new Error(d.error||'Library नहीं खुली');box.innerHTML='';if(!d.items||!d.items.length){box.textContent='अभी Cloud Library में कोई वीडियो सेव नहीं है।';return;}d.items.forEach(function(item){var wrap=document.createElement('div');wrap.style.cssText='padding:12px;margin:9px 0;background:#202e49;border:1px solid #405174;border-radius:10px';var a=document.createElement('a');a.href=item.url;a.target='_blank';a.rel='noopener';a.textContent='▶ '+item.name+' — वीडियो खोलें / डाउनलोड करें';wrap.appendChild(a);if(item.created_at){var p=document.createElement('p');p.textContent='सेव किया गया: '+new Date(item.created_at).toLocaleString();wrap.appendChild(p);}box.appendChild(wrap);});}catch(err){box.textContent='Cloud Library समस्या: '+err.message;}finally{btn.disabled=false;}}
 async function poll(id){for(var i=0;i<90;i++){await wait(5000);var r=await fetch('/video/status/'+encodeURIComponent(id),{headers:{'X-Video-Studio-Code':document.getElementById('accessCode').value}});var d=await r.json();if(!r.ok)throw new Error(d.error||'Status check failed');var s=String(d.status||'PROCESSING').toUpperCase();result.textContent='Video status: '+s;if(s==='SUCCEEDED'){var url=d.storage_url||(d.output||[])[0];if(url){result.innerHTML='';var a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent='▶ वीडियो खोलें / डाउनलोड करें';result.appendChild(a);var v=document.createElement('video');v.controls=true;v.src=url;result.appendChild(v);var p=document.createElement('p');p.textContent=d.storage_url?'✅ वीडियो आपकी Private Cloud Library में सुरक्षित सेव हो गया है। यह डाउनलोड लिंक 7 दिन तक काम करेगा।':(d.storage_error?'⚠️ वीडियो Runway पर तैयार है, लेकिन Cloud Library में सेव नहीं हो पाया: '+d.storage_error:'वीडियो तैयार है। Cloud Library की सेव स्थिति उपलब्ध नहीं हुई।');result.appendChild(p);}return;}if(s==='FAILED'||s==='CANCELLED')throw new Error(d.failure||'Generation '+s);}result.textContent='वीडियो अभी बन रहा है। Task ID: '+id+'. कुछ देर बाद status फिर जाँचें।';}
 form.addEventListener('submit',async function(e){e.preventDefault();var prompt=document.getElementById('prompt').value.trim(),mode=document.getElementById('mode').value,file=document.getElementById('photo').files[0],high=document.getElementById('quality').value==='high',duration=Number(document.getElementById('duration').value),cost=Math.max(duration*(high?0.68:0.20),high?0.80:0.52);if(!prompt){alert('वीडियो का विवरण लिखें।');return;}if(mode==='image'&&!file){alert('Photo to Video के लिए फोटो चुनें।');return;}if(file&&(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>3.3*1024*1024)){alert('JPG, PNG या WEBP फोटो चुनें, अधिकतम 3.3 MB (Runway की सीमा के अनुसार)।');return;}if(!document.getElementById('confirm').checked){alert('पहले खर्च की पुष्टि वाला checkbox चुनें।');return;}if(!window.confirm('Runway का अनुमानित खर्च $'+cost.toFixed(2)+' है। जारी रखने पर Runway credits कटेंगे। क्या आप अनुमति देते हैं?'))return;var imageData='';if(file)imageData=await new Promise(function(resolve,reject){var fr=new FileReader();fr.onload=function(){resolve(fr.result);};fr.onerror=reject;fr.readAsDataURL(file);});var btn=document.getElementById('submit');btn.disabled=true;result.textContent='Runway पर task शुरू हो रहा है...';try{var r=await fetch('/video/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:prompt,mode:mode,quality:high?'high':'fast',duration:duration,ratio:document.getElementById('ratio').value,image_data:imageData,access_code:document.getElementById('accessCode').value,confirm_cost:true})});var d=await r.json();if(!r.ok)throw new Error(d.error||'Generation start failed');result.textContent='Task started: '+d.task_id;await poll(d.task_id);}catch(err){result.textContent='समस्या: '+err.message;}finally{btn.disabled=false;}});
 </script></body></html>"""
@@ -271,6 +272,72 @@ def runway_video_status(task_id):
         return jsonify({"error": "Runway status check में network समस्या आई।"}), 502
     except ValueError:
         return jsonify({"error": "Runway status response पढ़ा नहीं जा सका।"}), 502
+
+
+@video_bp.route("/video/library", methods=["GET"])
+def runway_video_library():
+    studio_code = os.environ.get("VIDEO_STUDIO_ACCESS_CODE", "").strip()
+    supplied_code = request.headers.get("X-Video-Studio-Code", "")
+    if not studio_code:
+        return jsonify({"error": "Studio access code is not configured."}), 503
+    if not hmac.compare_digest(supplied_code, studio_code):
+        return jsonify({"error": "Access code गलत है।"}), 403
+
+    project_url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    secret_key = os.environ.get("SUPABASE_SECRET_KEY", "").strip()
+    if not project_url or not secret_key:
+        return jsonify({"error": "Supabase Cloud Library अभी configure नहीं है।"}), 503
+
+    bucket = "mr-shah-videos"
+    base = project_url + "/storage/v1"
+    headers = {
+        "apikey": secret_key,
+        "Authorization": "Bearer " + secret_key,
+        "Content-Type": "application/json"
+    }
+    try:
+        listed = requests.post(
+            base + "/object/list/" + bucket,
+            headers=headers,
+            json={
+                "prefix": "generated/",
+                "limit": 100,
+                "offset": 0,
+                "sortBy": {"column": "created_at", "order": "desc"}
+            },
+            timeout=25
+        )
+        if not listed.ok:
+            return jsonify({"error": "Supabase Library list नहीं हो सकी।"}), 502
+
+        items = []
+        for entry in listed.json() or []:
+            name = entry.get("name", "")
+            if not isinstance(name, str) or not name.lower().endswith(".mp4"):
+                continue
+            object_path = "generated/" + name
+            signed = requests.post(
+                base + "/object/sign/" + bucket + "/" + quote(object_path, safe="/"),
+                headers=headers,
+                json={"expiresIn": 604800},
+                timeout=15
+            )
+            if not signed.ok:
+                continue
+            signed_path = (signed.json() or {}).get("signedURL")
+            if not signed_path:
+                continue
+            url = signed_path if signed_path.startswith(("http://", "https://")) else (
+                project_url + "/storage/v1" + (signed_path if signed_path.startswith("/") else "/" + signed_path)
+            )
+            items.append({
+                "name": name,
+                "created_at": entry.get("created_at") or entry.get("updated_at"),
+                "url": url
+            })
+        return jsonify({"items": items})
+    except (requests.RequestException, ValueError):
+        return jsonify({"error": "Cloud Library से संपर्क या response पढ़ने में समस्या आई।"}), 502
 
 
 def register_video_routes(app):
