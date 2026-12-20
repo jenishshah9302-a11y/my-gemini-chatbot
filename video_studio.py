@@ -20,7 +20,7 @@ VIDEO_HTML = r"""<!doctype html>
 <label>वीडियो का विवरण (अधिकतम 1,000 अक्षर)<textarea id="prompt" maxlength="1000" required placeholder="जैसे: भारतीय कैफे का cinematic promotional video, सुबह की golden light..."></textarea></label>
 <label>वीडियो प्रकार<select id="mode"><option value="text">Text to Video</option><option value="image">Photo to Video</option></select></label>
 <label>फोटो (Photo to Video के लिए)<input type="file" id="photo" accept="image/jpeg,image/png,image/webp"></label>
-<label>Quality<select id="quality"><option value="fast">Fast & Budget — Seedance 2.5 Flash · 720p</option><option value="high">High Quality — Seedance 2.5 · 1080p</option></select></label>
+<label>Quality<select id="quality"><option value="economy">Lowest Cost — Seedance 2.5 Flash · 480p</option><option value="fast">Fast & Clear — Seedance 2.5 Flash · 720p</option><option value="high">High Quality — Seedance 2.5 · 1080p</option></select></label>
 <label>Duration<select id="duration"><option value="5">5 seconds</option><option value="8">8 seconds</option><option value="10">10 seconds</option></select></label>
 <label>Aspect ratio<select id="ratio"><option value="16:9">Landscape 16:9</option><option value="9:16">Portrait 9:16 (Reels/Shorts)</option><option value="1:1">Square</option></select></label>
 <p id="estimate" class="note"></p>
@@ -28,7 +28,658 @@ VIDEO_HTML = r"""<!doctype html>
 <button id="submit" type="submit">✨ Generate Video</button></form><button type="button" id="libraryButton" onclick="loadLibrary()" style="margin-top:12px;background:#263858">☁️ मेरी Cloud Library खोलें</button><div id="library" class="result" aria-live="polite"></div><div class="result" id="result" aria-live="polite"></div></main>
 <script>
 var form=document.getElementById('videoForm'),result=document.getElementById('result');
-function estimate(){var n=Number(document.getElementById('duration').value),high=document.getElementById('quality').value==='high',rate=high?0.68:0.20,min=high?0.80:0.52,cost=Math.max(n*rate,min);document.getElementById('estimate').textContent=(high?'Seedance 2.5 · 1080p · $0.68/sec':'Seedance 2.5 Flash · 720p · $0.20/sec')+'. Estimated total: $'+cost.toFixed(2)+' (minimum $'+min.toFixed(2)+' per generation). Actual charge is confirmed by Runway.';document.getElementById('confirm').checked=false;}
+function estimate(){var n=Number(document.getElementById('duration').value),q=document.getElementById('quality').value,high=q==='high',economy=q==='economy',rate=high?0.68:(economy?0.13:0.20),min=high?0.80:0.52,cost=Math.max(n*rate,min),model=high?'Seedance 2.5 · 1080p · $0.68/sec':(economy?'Seedance 2.5 Flash · 480p · $0.13/sec':'Seedance 2.5 Flash · 720p · $0.20/sec');document.getElementById('estimate').textContent=model+'. Estimated total: 
+document.getElementById('duration').addEventListener('change',estimate);document.getElementById('quality').addEventListener('change',estimate);estimate();
+function wait(ms){return new Promise(function(resolve){setTimeout(resolve,ms);});}
+async function loadLibrary(){var box=document.getElementById('library'),code=document.getElementById('accessCode').value.trim(),btn=document.getElementById('libraryButton');if(!code){box.textContent='पहले अपना Private Studio Access Code भरें।';return;}btn.disabled=true;box.textContent='Cloud Library लोड हो रही है...';try{var r=await fetch('/video/library',{headers:{'X-Video-Studio-Code':code}}),d=await r.json();if(!r.ok)throw new Error(d.error||'Library नहीं खुली');box.innerHTML='';if(!d.items||!d.items.length){box.textContent='अभी Cloud Library में कोई वीडियो सेव नहीं है।';return;}d.items.forEach(function(item){var wrap=document.createElement('div');wrap.style.cssText='padding:12px;margin:9px 0;background:#202e49;border:1px solid #405174;border-radius:10px';var a=document.createElement('a');a.href=item.url;a.target='_blank';a.rel='noopener';a.textContent='▶ '+item.name+' — वीडियो खोलें / डाउनलोड करें';wrap.appendChild(a);if(item.created_at){var p=document.createElement('p');p.textContent='सेव किया गया: '+new Date(item.created_at).toLocaleString();wrap.appendChild(p);}box.appendChild(wrap);});}catch(err){box.textContent='Cloud Library समस्या: '+err.message;}finally{btn.disabled=false;}}
+async function poll(id){for(var i=0;i<90;i++){await wait(5000);var r=await fetch('/video/status/'+encodeURIComponent(id),{headers:{'X-Video-Studio-Code':document.getElementById('accessCode').value}});var d=await r.json();if(!r.ok)throw new Error(d.error||'Status check failed');var s=String(d.status||'PROCESSING').toUpperCase();result.textContent='Video status: '+s;if(s==='SUCCEEDED'){var url=d.storage_url||(d.output||[])[0];if(url){result.innerHTML='';var a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent='▶ वीडियो खोलें / डाउनलोड करें';result.appendChild(a);var v=document.createElement('video');v.controls=true;v.src=url;result.appendChild(v);var p=document.createElement('p');p.textContent=d.storage_url?'✅ वीडियो आपकी Private Cloud Library में सुरक्षित सेव हो गया है। यह डाउनलोड लिंक 7 दिन तक काम करेगा।':(d.storage_error?'⚠️ वीडियो Runway पर तैयार है, लेकिन Cloud Library में सेव नहीं हो पाया: '+d.storage_error:'वीडियो तैयार है। Cloud Library की सेव स्थिति उपलब्ध नहीं हुई।');result.appendChild(p);}return;}if(s==='FAILED'||s==='CANCELLED')throw new Error(d.failure||'Generation '+s);}result.textContent='वीडियो अभी बन रहा है। Task ID: '+id+'. कुछ देर बाद status फिर जाँचें।';}
+form.addEventListener('submit',async function(e){e.preventDefault();var prompt=document.getElementById('prompt').value.trim(),mode=document.getElementById('mode').value,file=document.getElementById('photo').files[0],quality=document.getElementById('quality').value,high=quality==='high',rate=high?0.68:(quality==='economy'?0.13:0.20),minimum=high?0.80:0.52,duration=Number(document.getElementById('duration').value),cost=Math.max(duration*rate,minimum);if(!prompt){alert('वीडियो का विवरण लिखें।');return;}if(mode==='image'&&!file){alert('Photo to Video के लिए फोटो चुनें।');return;}if(file&&(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>3.3*1024*1024)){alert('JPG, PNG या WEBP फोटो चुनें, अधिकतम 3.3 MB (Runway की सीमा के अनुसार)।');return;}if(!document.getElementById('confirm').checked){alert('पहले खर्च की पुष्टि वाला checkbox चुनें।');return;}if(!window.confirm('Runway का अनुमानित खर्च $'+cost.toFixed(2)+' है। जारी रखने पर Runway credits कटेंगे। क्या आप अनुमति देते हैं?'))return;var imageData='';if(file)imageData=await new Promise(function(resolve,reject){var fr=new FileReader();fr.onload=function(){resolve(fr.result);};fr.onerror=reject;fr.readAsDataURL(file);});var btn=document.getElementById('submit');btn.disabled=true;result.textContent='Runway पर task शुरू हो रहा है...';try{var r=await fetch('/video/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:prompt,mode:mode,quality:quality,duration:duration,ratio:document.getElementById('ratio').value,image_data:imageData,access_code:document.getElementById('accessCode').value,confirm_cost:true})});var d=await r.json();if(!r.ok)throw new Error(d.error||'Generation start failed');result.textContent='Task started: '+d.task_id;await poll(d.task_id);}catch(err){result.textContent='समस्या: '+err.message;}finally{btn.disabled=false;}});
+</script></body></html>"""
+
+
+@video_bp.route("/video-studio")
+def video_studio():
+    return render_template_string(VIDEO_HTML)
+
+
+@video_bp.route("/video/create", methods=["POST"])
+def runway_video_create():
+    studio_code = os.environ.get("VIDEO_STUDIO_ACCESS_CODE", "").strip()
+    supplied_code = str((request.get_json(silent=True) or {}).get("access_code", ""))
+    if not studio_code:
+        return jsonify({"error": "सुरक्षा के लिए Railway Variables में VIDEO_STUDIO_ACCESS_CODE सेट करना जरूरी है।"}), 503
+    if not hmac.compare_digest(supplied_code, studio_code):
+        return jsonify({"error": "Access code गलत है।"}), 403
+
+    api_key = os.environ.get("RUNWAYML_API_SECRET", "").strip()
+    if not api_key:
+        return jsonify({"error": "Cloud Video API अभी कनेक्ट नहीं है। Railway Variables में RUNWAYML_API_SECRET जोड़ें।"}), 503
+
+    data = request.get_json(silent=True) or {}
+    prompt = data.get("prompt", "")
+    if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 1000:
+        return jsonify({"error": "वीडियो का विवरण 1 से 1,000 characters के बीच लिखें।"}), 400
+    if data.get("confirm_cost") is not True:
+        return jsonify({"error": "Generation से पहले खर्च की पुष्टि आवश्यक है।"}), 400
+
+    quality = data.get("quality", "fast")
+    if quality not in ("economy", "fast", "high"):
+        return jsonify({"error": "Quality विकल्प मान्य नहीं है।"}), 400
+    try:
+        duration = int(data.get("duration", 5))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Duration सही नहीं है।"}), 400
+    if duration not in (5, 8, 10):
+        return jsonify({"error": "अभी 5, 8 या 10 सेकंड चुनें।"}), 400
+
+    ratio_options = {
+        "economy": {"16:9": "854:480", "9:16": "480:854", "1:1": "640:640"},
+        "fast": {"16:9": "1280:720", "9:16": "720:1280", "1:1": "960:960"},
+        "high": {"16:9": "1920:1080", "9:16": "1080:1920", "1:1": "1440:1440"}
+    }
+    ratio = ratio_options[quality].get(data.get("ratio", "16:9"))
+    if not ratio:
+        return jsonify({"error": "Aspect ratio मान्य नहीं है।"}), 400
+
+    model = "seedance2_5" if quality == "high" else "seedance2_5_flash"
+    mode = data.get("mode", "text")
+    payload = {
+        "model": model,
+        "promptText": prompt.strip(),
+        "duration": duration,
+        "ratio": ratio,
+        "outputFormat": "mp4",
+        "audio": True
+    }
+    endpoint = "text_to_video"
+
+    if mode == "image":
+        image_data = data.get("image_data", "")
+        if not isinstance(image_data, str) or len(image_data) > 5 * 1024 * 1024:
+            return jsonify({"error": "फोटो data उपलब्ध नहीं है या Runway की 5 MB data URI सीमा से बड़ी है।"}), 400
+        match = re.fullmatch(r"data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)", image_data)
+        if not match:
+            return jsonify({"error": "सही JPG, PNG या WEBP फोटो चुनें।"}), 400
+        try:
+            raw = base64.b64decode(match.group(2), validate=True)
+        except Exception:
+            return jsonify({"error": "फोटो पढ़ी नहीं जा सकी।"}), 400
+        mime = match.group(1)
+        signatures = {
+            "image/jpeg": raw.startswith(bytes([255, 216, 255])),
+            "image/png": raw.startswith(bytes([137]) + b"PNG\r\n\x1a\n"),
+            "image/webp": len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"
+        }
+        if not signatures.get(mime, False):
+            return jsonify({"error": "फोटो का वास्तविक file format सही नहीं है।"}), 400
+        payload["promptImage"] = image_data
+        endpoint = "image_to_video"
+    elif mode != "text":
+        return jsonify({"error": "Video mode मान्य नहीं है।"}), 400
+
+    try:
+        response = requests.post(
+            "https://api.dev.runwayml.com/v1/" + endpoint,
+            headers={
+                "Authorization": "Bearer " + api_key,
+                "X-Runway-Version": "2024-11-06",
+                "Content-Type": "application/json"
+            },
+            json=payload,
+            timeout=45
+        )
+        result = response.json()
+        if not response.ok:
+            detail = result.get("error", {}).get("message") if isinstance(result.get("error"), dict) else result.get("error")
+            detail = detail or result.get("message") or "Runway ने request स्वीकार नहीं की।"
+            return jsonify({"error": str(detail)[:500]}), 502
+        task_id = result.get("id")
+        if not task_id:
+            return jsonify({"error": "Runway response में task ID नहीं मिला।"}), 502
+        return jsonify({"task_id": task_id, "status": result.get("status", "PENDING"), "model": model}), 202
+    except requests.Timeout:
+        return jsonify({"error": "Runway request timeout हुआ।"}), 504
+    except requests.RequestException:
+        return jsonify({"error": "Runway API से कनेक्शन नहीं हो पाया।"}), 502
+    except ValueError:
+        return jsonify({"error": "Runway से मान्य JSON response नहीं मिला।"}), 502
+
+
+def _save_video_to_supabase(source_url, task_id):
+    """Save a completed Runway video in a private Supabase Storage bucket."""
+    project_url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    secret_key = os.environ.get("SUPABASE_SECRET_KEY", "").strip()
+    if not project_url or not secret_key:
+        return None, "Supabase storage variables are not configured."
+
+    bucket = "mr-shah-videos"
+    headers = {
+        "apikey": secret_key,
+        "Authorization": "Bearer " + secret_key,
+        "Content-Type": "application/json"
+    }
+    base = project_url + "/storage/v1"
+
+    # Ensure a private bucket exists. The secret key is used only server-side.
+    created = requests.post(
+        base + "/bucket",
+        headers=headers,
+        json={"id": bucket, "name": bucket, "public": False},
+        timeout=20
+    )
+    if created.status_code not in (200, 201, 409):
+        # Some Storage versions report an existing bucket as HTTP 400.
+        check = requests.get(base + "/bucket/" + bucket, headers=headers, timeout=15)
+        if check.status_code != 200:
+            return None, "Could not create or verify the private Supabase bucket."
+
+    # Download only the trusted HTTPS output URL returned by Runway.
+    if not isinstance(source_url, str) or not source_url.startswith("https://"):
+        return None, "Runway did not return a valid HTTPS video URL."
+
+    with requests.get(source_url, stream=True, timeout=(20, 180)) as video_response:
+        video_response.raise_for_status()
+        length = int(video_response.headers.get("Content-Length") or 0)
+        max_bytes = 200 * 1024 * 1024
+        if length and length > max_bytes:
+            return None, "Video exceeds the 200 MB Cloud Library upload limit."
+        total = 0
+        with tempfile.NamedTemporaryFile(suffix=".mp4") as temp_file:
+            for chunk in video_response.iter_content(chunk_size=1024 * 1024):
+                if not chunk:
+                    continue
+                total += len(chunk)
+                if total > max_bytes:
+                    return None, "Video exceeds the 200 MB Cloud Library upload limit."
+                temp_file.write(chunk)
+            temp_file.flush()
+            object_path = "generated/" + re.sub(r"[^A-Za-z0-9_-]", "", task_id) + ".mp4"
+            upload_url = base + "/object/" + bucket + "/" + quote(object_path, safe="/")
+            upload_headers = dict(headers)
+            upload_headers["Content-Type"] = "video/mp4"
+            upload_headers["x-upsert"] = "true"
+            with open(temp_file.name, "rb") as video_file:
+                uploaded = requests.post(
+                    upload_url,
+                    headers=upload_headers,
+                    data=video_file,
+                    timeout=(20, 240)
+                )
+            if not uploaded.ok:
+                return None, "Supabase Storage upload failed: " + uploaded.text[:300]
+
+    # Private bucket: return a time-limited signed URL, not a public URL.
+    signed = requests.post(
+        base + "/object/sign/" + bucket + "/" + quote(object_path, safe="/"),
+        headers=headers,
+        json={"expiresIn": 604800},
+        timeout=20
+    )
+    if not signed.ok:
+        return None, "Video was uploaded, but a signed download link could not be created."
+    signed_path = (signed.json() or {}).get("signedURL")
+    if not signed_path:
+        return None, "Video was uploaded, but Supabase returned no signed URL."
+    if signed_path.startswith("http://") or signed_path.startswith("https://"):
+        return signed_path, None
+    return project_url + "/storage/v1" + (signed_path if signed_path.startswith("/") else "/" + signed_path), None
+
+
+@video_bp.route("/video/status/<task_id>", methods=["GET"])
+def runway_video_status(task_id):
+    studio_code = os.environ.get("VIDEO_STUDIO_ACCESS_CODE", "").strip()
+    supplied_code = request.headers.get("X-Video-Studio-Code", "")
+    if not studio_code:
+        return jsonify({"error": "सुरक्षा के लिए Railway Variables में VIDEO_STUDIO_ACCESS_CODE सेट करना जरूरी है।"}), 503
+    if not hmac.compare_digest(supplied_code, studio_code):
+        return jsonify({"error": "Access code गलत है।"}), 403
+    api_key = os.environ.get("RUNWAYML_API_SECRET", "").strip()
+    if not api_key:
+        return jsonify({"error": "Cloud Video API अभी कनेक्ट नहीं है।"}), 503
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", task_id):
+        return jsonify({"error": "Task ID मान्य नहीं है।"}), 400
+    try:
+        response = requests.get(
+            "https://api.dev.runwayml.com/v1/tasks/" + task_id,
+            headers={
+                "Authorization": "Bearer " + api_key,
+                "X-Runway-Version": "2024-11-06"
+            },
+            timeout=20
+        )
+        result = response.json()
+        if not response.ok:
+            detail = result.get("error", {}).get("message") if isinstance(result.get("error"), dict) else result.get("error")
+            return jsonify({"error": detail or result.get("message") or "Task status नहीं मिल पाया।"}), response.status_code
+        output = result.get("output", []) or []
+        storage_url = None
+        storage_error = None
+        status = str(result.get("status", "PROCESSING")).upper()
+        if status == "SUCCEEDED" and output:
+            try:
+                storage_url, storage_error = _save_video_to_supabase(output[0], task_id)
+            except requests.RequestException:
+                storage_error = "Could not connect to Supabase Storage or download the video."
+            except (ValueError, OSError):
+                storage_error = "Could not process the completed video for Cloud Storage."
+        return jsonify({
+            "status": status,
+            "output": output,
+            "storage_url": storage_url,
+            "storage_error": storage_error,
+            "failure": result.get("failure") or result.get("failureCode")
+        })
+    except requests.RequestException:
+        return jsonify({"error": "Runway status check में network समस्या आई।"}), 502
+    except ValueError:
+        return jsonify({"error": "Runway status response पढ़ा नहीं जा सका।"}), 502
+
+
+@video_bp.route("/video/library", methods=["GET"])
+def runway_video_library():
+    studio_code = os.environ.get("VIDEO_STUDIO_ACCESS_CODE", "").strip()
+    supplied_code = request.headers.get("X-Video-Studio-Code", "")
+    if not studio_code:
+        return jsonify({"error": "Studio access code is not configured."}), 503
+    if not hmac.compare_digest(supplied_code, studio_code):
+        return jsonify({"error": "Access code गलत है।"}), 403
+
+    project_url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    secret_key = os.environ.get("SUPABASE_SECRET_KEY", "").strip()
+    if not project_url or not secret_key:
+        return jsonify({"error": "Supabase Cloud Library अभी configure नहीं है।"}), 503
+
+    bucket = "mr-shah-videos"
+    base = project_url + "/storage/v1"
+    headers = {
+        "apikey": secret_key,
+        "Authorization": "Bearer " + secret_key,
+        "Content-Type": "application/json"
+    }
+    try:
+        created = requests.post(
+            base + "/bucket",
+            headers=headers,
+            json={"id": bucket, "name": bucket, "public": False},
+            timeout=20
+        )
+        if created.status_code not in (200, 201, 409):
+            check = requests.get(base + "/bucket/" + bucket, headers=headers, timeout=15)
+            if check.status_code != 200:
+                return jsonify({"error": "Private Supabase bucket बन या verify नहीं हो सका।"}), 502
+
+        listed = requests.post(
+            base + "/object/list/" + bucket,
+            headers=headers,
+            json={
+                "prefix": "generated/",
+                "limit": 100,
+                "offset": 0,
+                "sortBy": {"column": "created_at", "order": "desc"}
+            },
+            timeout=25
+        )
+        if not listed.ok:
+            return jsonify({"error": "Supabase Library list नहीं हो सकी।"}), 502
+
+        items = []
+        for entry in listed.json() or []:
+            name = entry.get("name", "")
+            if not isinstance(name, str) or not name.lower().endswith(".mp4"):
+                continue
+            object_path = "generated/" + name
+            signed = requests.post(
+                base + "/object/sign/" + bucket + "/" + quote(object_path, safe="/"),
+                headers=headers,
+                json={"expiresIn": 604800},
+                timeout=15
+            )
+            if not signed.ok:
+                continue
+            signed_path = (signed.json() or {}).get("signedURL")
+            if not signed_path:
+                continue
+            url = signed_path if signed_path.startswith(("http://", "https://")) else (
+                project_url + "/storage/v1" + (signed_path if signed_path.startswith("/") else "/" + signed_path)
+            )
+            items.append({
+                "name": name,
+                "created_at": entry.get("created_at") or entry.get("updated_at"),
+                "url": url
+            })
+        return jsonify({"items": items})
+    except (requests.RequestException, ValueError):
+        return jsonify({"error": "Cloud Library से संपर्क या response पढ़ने में समस्या आई।"}), 502
+
+
+def register_video_routes(app):
+    app.register_blueprint(video_bp)
++cost.toFixed(2)+' (minimum 
+document.getElementById('duration').addEventListener('change',estimate);document.getElementById('quality').addEventListener('change',estimate);estimate();
+function wait(ms){return new Promise(function(resolve){setTimeout(resolve,ms);});}
+async function loadLibrary(){var box=document.getElementById('library'),code=document.getElementById('accessCode').value.trim(),btn=document.getElementById('libraryButton');if(!code){box.textContent='पहले अपना Private Studio Access Code भरें।';return;}btn.disabled=true;box.textContent='Cloud Library लोड हो रही है...';try{var r=await fetch('/video/library',{headers:{'X-Video-Studio-Code':code}}),d=await r.json();if(!r.ok)throw new Error(d.error||'Library नहीं खुली');box.innerHTML='';if(!d.items||!d.items.length){box.textContent='अभी Cloud Library में कोई वीडियो सेव नहीं है।';return;}d.items.forEach(function(item){var wrap=document.createElement('div');wrap.style.cssText='padding:12px;margin:9px 0;background:#202e49;border:1px solid #405174;border-radius:10px';var a=document.createElement('a');a.href=item.url;a.target='_blank';a.rel='noopener';a.textContent='▶ '+item.name+' — वीडियो खोलें / डाउनलोड करें';wrap.appendChild(a);if(item.created_at){var p=document.createElement('p');p.textContent='सेव किया गया: '+new Date(item.created_at).toLocaleString();wrap.appendChild(p);}box.appendChild(wrap);});}catch(err){box.textContent='Cloud Library समस्या: '+err.message;}finally{btn.disabled=false;}}
+async function poll(id){for(var i=0;i<90;i++){await wait(5000);var r=await fetch('/video/status/'+encodeURIComponent(id),{headers:{'X-Video-Studio-Code':document.getElementById('accessCode').value}});var d=await r.json();if(!r.ok)throw new Error(d.error||'Status check failed');var s=String(d.status||'PROCESSING').toUpperCase();result.textContent='Video status: '+s;if(s==='SUCCEEDED'){var url=d.storage_url||(d.output||[])[0];if(url){result.innerHTML='';var a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent='▶ वीडियो खोलें / डाउनलोड करें';result.appendChild(a);var v=document.createElement('video');v.controls=true;v.src=url;result.appendChild(v);var p=document.createElement('p');p.textContent=d.storage_url?'✅ वीडियो आपकी Private Cloud Library में सुरक्षित सेव हो गया है। यह डाउनलोड लिंक 7 दिन तक काम करेगा।':(d.storage_error?'⚠️ वीडियो Runway पर तैयार है, लेकिन Cloud Library में सेव नहीं हो पाया: '+d.storage_error:'वीडियो तैयार है। Cloud Library की सेव स्थिति उपलब्ध नहीं हुई।');result.appendChild(p);}return;}if(s==='FAILED'||s==='CANCELLED')throw new Error(d.failure||'Generation '+s);}result.textContent='वीडियो अभी बन रहा है। Task ID: '+id+'. कुछ देर बाद status फिर जाँचें।';}
+form.addEventListener('submit',async function(e){e.preventDefault();var prompt=document.getElementById('prompt').value.trim(),mode=document.getElementById('mode').value,file=document.getElementById('photo').files[0],high=document.getElementById('quality').value==='high',duration=Number(document.getElementById('duration').value),cost=Math.max(duration*(high?0.68:0.20),high?0.80:0.52);if(!prompt){alert('वीडियो का विवरण लिखें।');return;}if(mode==='image'&&!file){alert('Photo to Video के लिए फोटो चुनें।');return;}if(file&&(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>3.3*1024*1024)){alert('JPG, PNG या WEBP फोटो चुनें, अधिकतम 3.3 MB (Runway की सीमा के अनुसार)।');return;}if(!document.getElementById('confirm').checked){alert('पहले खर्च की पुष्टि वाला checkbox चुनें।');return;}if(!window.confirm('Runway का अनुमानित खर्च $'+cost.toFixed(2)+' है। जारी रखने पर Runway credits कटेंगे। क्या आप अनुमति देते हैं?'))return;var imageData='';if(file)imageData=await new Promise(function(resolve,reject){var fr=new FileReader();fr.onload=function(){resolve(fr.result);};fr.onerror=reject;fr.readAsDataURL(file);});var btn=document.getElementById('submit');btn.disabled=true;result.textContent='Runway पर task शुरू हो रहा है...';try{var r=await fetch('/video/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:prompt,mode:mode,quality:high?'high':'fast',duration:duration,ratio:document.getElementById('ratio').value,image_data:imageData,access_code:document.getElementById('accessCode').value,confirm_cost:true})});var d=await r.json();if(!r.ok)throw new Error(d.error||'Generation start failed');result.textContent='Task started: '+d.task_id;await poll(d.task_id);}catch(err){result.textContent='समस्या: '+err.message;}finally{btn.disabled=false;}});
+</script></body></html>"""
+
+
+@video_bp.route("/video-studio")
+def video_studio():
+    return render_template_string(VIDEO_HTML)
+
+
+@video_bp.route("/video/create", methods=["POST"])
+def runway_video_create():
+    studio_code = os.environ.get("VIDEO_STUDIO_ACCESS_CODE", "").strip()
+    supplied_code = str((request.get_json(silent=True) or {}).get("access_code", ""))
+    if not studio_code:
+        return jsonify({"error": "सुरक्षा के लिए Railway Variables में VIDEO_STUDIO_ACCESS_CODE सेट करना जरूरी है।"}), 503
+    if not hmac.compare_digest(supplied_code, studio_code):
+        return jsonify({"error": "Access code गलत है।"}), 403
+
+    api_key = os.environ.get("RUNWAYML_API_SECRET", "").strip()
+    if not api_key:
+        return jsonify({"error": "Cloud Video API अभी कनेक्ट नहीं है। Railway Variables में RUNWAYML_API_SECRET जोड़ें।"}), 503
+
+    data = request.get_json(silent=True) or {}
+    prompt = data.get("prompt", "")
+    if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 1000:
+        return jsonify({"error": "वीडियो का विवरण 1 से 1,000 characters के बीच लिखें।"}), 400
+    if data.get("confirm_cost") is not True:
+        return jsonify({"error": "Generation से पहले खर्च की पुष्टि आवश्यक है।"}), 400
+
+    quality = data.get("quality", "fast")
+    if quality not in ("fast", "high"):
+        return jsonify({"error": "Quality विकल्प मान्य नहीं है।"}), 400
+    try:
+        duration = int(data.get("duration", 5))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Duration सही नहीं है।"}), 400
+    if duration not in (5, 8, 10):
+        return jsonify({"error": "अभी 5, 8 या 10 सेकंड चुनें।"}), 400
+
+    ratio_options = {
+        "fast": {"16:9": "1280:720", "9:16": "720:1280", "1:1": "960:960"},
+        "high": {"16:9": "1920:1080", "9:16": "1080:1920", "1:1": "1440:1440"}
+    }
+    ratio = ratio_options[quality].get(data.get("ratio", "16:9"))
+    if not ratio:
+        return jsonify({"error": "Aspect ratio मान्य नहीं है।"}), 400
+
+    model = "seedance2_5" if quality == "high" else "seedance2_5_flash"
+    mode = data.get("mode", "text")
+    payload = {
+        "model": model,
+        "promptText": prompt.strip(),
+        "duration": duration,
+        "ratio": ratio,
+        "outputFormat": "mp4",
+        "audio": True
+    }
+    endpoint = "text_to_video"
+
+    if mode == "image":
+        image_data = data.get("image_data", "")
+        if not isinstance(image_data, str) or len(image_data) > 5 * 1024 * 1024:
+            return jsonify({"error": "फोटो data उपलब्ध नहीं है या Runway की 5 MB data URI सीमा से बड़ी है।"}), 400
+        match = re.fullmatch(r"data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)", image_data)
+        if not match:
+            return jsonify({"error": "सही JPG, PNG या WEBP फोटो चुनें।"}), 400
+        try:
+            raw = base64.b64decode(match.group(2), validate=True)
+        except Exception:
+            return jsonify({"error": "फोटो पढ़ी नहीं जा सकी।"}), 400
+        mime = match.group(1)
+        signatures = {
+            "image/jpeg": raw.startswith(bytes([255, 216, 255])),
+            "image/png": raw.startswith(bytes([137]) + b"PNG\r\n\x1a\n"),
+            "image/webp": len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"
+        }
+        if not signatures.get(mime, False):
+            return jsonify({"error": "फोटो का वास्तविक file format सही नहीं है।"}), 400
+        payload["promptImage"] = image_data
+        endpoint = "image_to_video"
+    elif mode != "text":
+        return jsonify({"error": "Video mode मान्य नहीं है।"}), 400
+
+    try:
+        response = requests.post(
+            "https://api.dev.runwayml.com/v1/" + endpoint,
+            headers={
+                "Authorization": "Bearer " + api_key,
+                "X-Runway-Version": "2024-11-06",
+                "Content-Type": "application/json"
+            },
+            json=payload,
+            timeout=45
+        )
+        result = response.json()
+        if not response.ok:
+            detail = result.get("error", {}).get("message") if isinstance(result.get("error"), dict) else result.get("error")
+            detail = detail or result.get("message") or "Runway ने request स्वीकार नहीं की।"
+            return jsonify({"error": str(detail)[:500]}), 502
+        task_id = result.get("id")
+        if not task_id:
+            return jsonify({"error": "Runway response में task ID नहीं मिला।"}), 502
+        return jsonify({"task_id": task_id, "status": result.get("status", "PENDING"), "model": model}), 202
+    except requests.Timeout:
+        return jsonify({"error": "Runway request timeout हुआ।"}), 504
+    except requests.RequestException:
+        return jsonify({"error": "Runway API से कनेक्शन नहीं हो पाया।"}), 502
+    except ValueError:
+        return jsonify({"error": "Runway से मान्य JSON response नहीं मिला।"}), 502
+
+
+def _save_video_to_supabase(source_url, task_id):
+    """Save a completed Runway video in a private Supabase Storage bucket."""
+    project_url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    secret_key = os.environ.get("SUPABASE_SECRET_KEY", "").strip()
+    if not project_url or not secret_key:
+        return None, "Supabase storage variables are not configured."
+
+    bucket = "mr-shah-videos"
+    headers = {
+        "apikey": secret_key,
+        "Authorization": "Bearer " + secret_key,
+        "Content-Type": "application/json"
+    }
+    base = project_url + "/storage/v1"
+
+    # Ensure a private bucket exists. The secret key is used only server-side.
+    created = requests.post(
+        base + "/bucket",
+        headers=headers,
+        json={"id": bucket, "name": bucket, "public": False},
+        timeout=20
+    )
+    if created.status_code not in (200, 201, 409):
+        # Some Storage versions report an existing bucket as HTTP 400.
+        check = requests.get(base + "/bucket/" + bucket, headers=headers, timeout=15)
+        if check.status_code != 200:
+            return None, "Could not create or verify the private Supabase bucket."
+
+    # Download only the trusted HTTPS output URL returned by Runway.
+    if not isinstance(source_url, str) or not source_url.startswith("https://"):
+        return None, "Runway did not return a valid HTTPS video URL."
+
+    with requests.get(source_url, stream=True, timeout=(20, 180)) as video_response:
+        video_response.raise_for_status()
+        length = int(video_response.headers.get("Content-Length") or 0)
+        max_bytes = 200 * 1024 * 1024
+        if length and length > max_bytes:
+            return None, "Video exceeds the 200 MB Cloud Library upload limit."
+        total = 0
+        with tempfile.NamedTemporaryFile(suffix=".mp4") as temp_file:
+            for chunk in video_response.iter_content(chunk_size=1024 * 1024):
+                if not chunk:
+                    continue
+                total += len(chunk)
+                if total > max_bytes:
+                    return None, "Video exceeds the 200 MB Cloud Library upload limit."
+                temp_file.write(chunk)
+            temp_file.flush()
+            object_path = "generated/" + re.sub(r"[^A-Za-z0-9_-]", "", task_id) + ".mp4"
+            upload_url = base + "/object/" + bucket + "/" + quote(object_path, safe="/")
+            upload_headers = dict(headers)
+            upload_headers["Content-Type"] = "video/mp4"
+            upload_headers["x-upsert"] = "true"
+            with open(temp_file.name, "rb") as video_file:
+                uploaded = requests.post(
+                    upload_url,
+                    headers=upload_headers,
+                    data=video_file,
+                    timeout=(20, 240)
+                )
+            if not uploaded.ok:
+                return None, "Supabase Storage upload failed: " + uploaded.text[:300]
+
+    # Private bucket: return a time-limited signed URL, not a public URL.
+    signed = requests.post(
+        base + "/object/sign/" + bucket + "/" + quote(object_path, safe="/"),
+        headers=headers,
+        json={"expiresIn": 604800},
+        timeout=20
+    )
+    if not signed.ok:
+        return None, "Video was uploaded, but a signed download link could not be created."
+    signed_path = (signed.json() or {}).get("signedURL")
+    if not signed_path:
+        return None, "Video was uploaded, but Supabase returned no signed URL."
+    if signed_path.startswith("http://") or signed_path.startswith("https://"):
+        return signed_path, None
+    return project_url + "/storage/v1" + (signed_path if signed_path.startswith("/") else "/" + signed_path), None
+
+
+@video_bp.route("/video/status/<task_id>", methods=["GET"])
+def runway_video_status(task_id):
+    studio_code = os.environ.get("VIDEO_STUDIO_ACCESS_CODE", "").strip()
+    supplied_code = request.headers.get("X-Video-Studio-Code", "")
+    if not studio_code:
+        return jsonify({"error": "सुरक्षा के लिए Railway Variables में VIDEO_STUDIO_ACCESS_CODE सेट करना जरूरी है।"}), 503
+    if not hmac.compare_digest(supplied_code, studio_code):
+        return jsonify({"error": "Access code गलत है।"}), 403
+    api_key = os.environ.get("RUNWAYML_API_SECRET", "").strip()
+    if not api_key:
+        return jsonify({"error": "Cloud Video API अभी कनेक्ट नहीं है।"}), 503
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", task_id):
+        return jsonify({"error": "Task ID मान्य नहीं है।"}), 400
+    try:
+        response = requests.get(
+            "https://api.dev.runwayml.com/v1/tasks/" + task_id,
+            headers={
+                "Authorization": "Bearer " + api_key,
+                "X-Runway-Version": "2024-11-06"
+            },
+            timeout=20
+        )
+        result = response.json()
+        if not response.ok:
+            detail = result.get("error", {}).get("message") if isinstance(result.get("error"), dict) else result.get("error")
+            return jsonify({"error": detail or result.get("message") or "Task status नहीं मिल पाया।"}), response.status_code
+        output = result.get("output", []) or []
+        storage_url = None
+        storage_error = None
+        status = str(result.get("status", "PROCESSING")).upper()
+        if status == "SUCCEEDED" and output:
+            try:
+                storage_url, storage_error = _save_video_to_supabase(output[0], task_id)
+            except requests.RequestException:
+                storage_error = "Could not connect to Supabase Storage or download the video."
+            except (ValueError, OSError):
+                storage_error = "Could not process the completed video for Cloud Storage."
+        return jsonify({
+            "status": status,
+            "output": output,
+            "storage_url": storage_url,
+            "storage_error": storage_error,
+            "failure": result.get("failure") or result.get("failureCode")
+        })
+    except requests.RequestException:
+        return jsonify({"error": "Runway status check में network समस्या आई।"}), 502
+    except ValueError:
+        return jsonify({"error": "Runway status response पढ़ा नहीं जा सका।"}), 502
+
+
+@video_bp.route("/video/library", methods=["GET"])
+def runway_video_library():
+    studio_code = os.environ.get("VIDEO_STUDIO_ACCESS_CODE", "").strip()
+    supplied_code = request.headers.get("X-Video-Studio-Code", "")
+    if not studio_code:
+        return jsonify({"error": "Studio access code is not configured."}), 503
+    if not hmac.compare_digest(supplied_code, studio_code):
+        return jsonify({"error": "Access code गलत है।"}), 403
+
+    project_url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    secret_key = os.environ.get("SUPABASE_SECRET_KEY", "").strip()
+    if not project_url or not secret_key:
+        return jsonify({"error": "Supabase Cloud Library अभी configure नहीं है।"}), 503
+
+    bucket = "mr-shah-videos"
+    base = project_url + "/storage/v1"
+    headers = {
+        "apikey": secret_key,
+        "Authorization": "Bearer " + secret_key,
+        "Content-Type": "application/json"
+    }
+    try:
+        created = requests.post(
+            base + "/bucket",
+            headers=headers,
+            json={"id": bucket, "name": bucket, "public": False},
+            timeout=20
+        )
+        if created.status_code not in (200, 201, 409):
+            check = requests.get(base + "/bucket/" + bucket, headers=headers, timeout=15)
+            if check.status_code != 200:
+                return jsonify({"error": "Private Supabase bucket बन या verify नहीं हो सका।"}), 502
+
+        listed = requests.post(
+            base + "/object/list/" + bucket,
+            headers=headers,
+            json={
+                "prefix": "generated/",
+                "limit": 100,
+                "offset": 0,
+                "sortBy": {"column": "created_at", "order": "desc"}
+            },
+            timeout=25
+        )
+        if not listed.ok:
+            return jsonify({"error": "Supabase Library list नहीं हो सकी।"}), 502
+
+        items = []
+        for entry in listed.json() or []:
+            name = entry.get("name", "")
+            if not isinstance(name, str) or not name.lower().endswith(".mp4"):
+                continue
+            object_path = "generated/" + name
+            signed = requests.post(
+                base + "/object/sign/" + bucket + "/" + quote(object_path, safe="/"),
+                headers=headers,
+                json={"expiresIn": 604800},
+                timeout=15
+            )
+            if not signed.ok:
+                continue
+            signed_path = (signed.json() or {}).get("signedURL")
+            if not signed_path:
+                continue
+            url = signed_path if signed_path.startswith(("http://", "https://")) else (
+                project_url + "/storage/v1" + (signed_path if signed_path.startswith("/") else "/" + signed_path)
+            )
+            items.append({
+                "name": name,
+                "created_at": entry.get("created_at") or entry.get("updated_at"),
+                "url": url
+            })
+        return jsonify({"items": items})
+    except (requests.RequestException, ValueError):
+        return jsonify({"error": "Cloud Library से संपर्क या response पढ़ने में समस्या आई।"}), 502
+
+
+def register_video_routes(app):
+    app.register_blueprint(video_bp)
++min.toFixed(2)+' per generation). Failed input moderation can still be charged. Actual charge is determined by Runway.';document.getElementById('confirm').checked=false;}
 document.getElementById('duration').addEventListener('change',estimate);document.getElementById('quality').addEventListener('change',estimate);estimate();
 function wait(ms){return new Promise(function(resolve){setTimeout(resolve,ms);});}
 async function loadLibrary(){var box=document.getElementById('library'),code=document.getElementById('accessCode').value.trim(),btn=document.getElementById('libraryButton');if(!code){box.textContent='पहले अपना Private Studio Access Code भरें।';return;}btn.disabled=true;box.textContent='Cloud Library लोड हो रही है...';try{var r=await fetch('/video/library',{headers:{'X-Video-Studio-Code':code}}),d=await r.json();if(!r.ok)throw new Error(d.error||'Library नहीं खुली');box.innerHTML='';if(!d.items||!d.items.length){box.textContent='अभी Cloud Library में कोई वीडियो सेव नहीं है।';return;}d.items.forEach(function(item){var wrap=document.createElement('div');wrap.style.cssText='padding:12px;margin:9px 0;background:#202e49;border:1px solid #405174;border-radius:10px';var a=document.createElement('a');a.href=item.url;a.target='_blank';a.rel='noopener';a.textContent='▶ '+item.name+' — वीडियो खोलें / डाउनलोड करें';wrap.appendChild(a);if(item.created_at){var p=document.createElement('p');p.textContent='सेव किया गया: '+new Date(item.created_at).toLocaleString();wrap.appendChild(p);}box.appendChild(wrap);});}catch(err){box.textContent='Cloud Library समस्या: '+err.message;}finally{btn.disabled=false;}}
