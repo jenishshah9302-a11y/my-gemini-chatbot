@@ -1,0 +1,138 @@
+import os
+import re
+import base64
+import requests
+from flask import Blueprint, jsonify, request, render_template_string
+
+video_bp = Blueprint("video_studio", __name__)
+VIDEO_HTML = r"""<!doctype html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mr Shah AI — Cloud Video Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1020;color:#f5f7ff;font-family:Arial,sans-serif;padding:18px}.panel{max-width:680px;margin:20px auto;background:#14213b;border:1px solid #344463;border-radius:18px;padding:18px}h1{font-size:22px}p,.note{color:#aebbd4;line-height:1.5;font-size:13px}label{display:block;margin:13px 0;color:#c9d6ed;font-size:13px}input,select,textarea{display:block;width:100%;margin-top:6px;background:#202e49;color:white;border:1px solid #405174;border-radius:9px;padding:11px;font:inherit}textarea{min-height:100px}button{width:100%;background:linear-gradient(135deg,#6757f5,#268bdc);border:0;color:white;padding:13px;border-radius:10px;font-weight:bold;font-size:15px}a{color:#8fc8ff}.result{margin-top:14px;overflow-wrap:anywhere}.result video{width:100%;margin-top:10px;border-radius:12px}
+</style></head><body><main class="panel"><a href="/">← Mr Shah AI पर वापस जाएँ</a><h1>🎬 Cloud Video Studio</h1><p>Text-to-Video और Photo-to-Video. वीडियो Runway Dev पर generate होगा। Generation शुरू करने से पहले अनुमानित खर्च देखकर पुष्टि करें।</p>
+<form id="videoForm">
+<label>वीडियो का विवरण<textarea id="prompt" maxlength="12000" required placeholder="जैसे: भारतीय कैफे का cinematic promotional video, सुबह की golden light..."></textarea></label>
+<label>वीडियो प्रकार<select id="mode"><option value="text">Text to Video</option><option value="image">Photo to Video</option></select></label>
+<label>फोटो (Photo to Video के लिए)<input type="file" id="photo" accept="image/jpeg,image/png,image/webp"></label>
+<label>Quality<select id="quality"><option value="fast">Fast & Budget — 720p</option><option value="high">High Quality — 1080p</option></select></label>
+<label>Duration<select id="duration"><option value="5">5 seconds</option><option value="8">8 seconds</option><option value="10">10 seconds</option></select></label>
+<label>Aspect ratio<select id="ratio"><option value="16:9">Landscape 16:9</option><option value="9:16">Portrait 9:16 (Reels/Shorts)</option><option value="1:1">Square</option></select></label>
+<p id="estimate" class="note"></p>
+<label><input type="checkbox" id="confirm" style="display:inline;width:auto"> मैं अनुमानित खर्च देखकर generation की अनुमति देता/देती हूँ।</label>
+<button id="submit" type="submit">✨ Generate Video</button></form><div class="result" id="result" aria-live="polite"></div></main>
+<script>
+var form=document.getElementById('videoForm'),result=document.getElementById('result');
+function estimate(){var n=Number(document.getElementById('duration').value),high=document.getElementById('quality').value==='high';document.getElementById('estimate').textContent=high?'Seedance 2.5 · 1080p · अनुमान लगभग $'+(n*0.68).toFixed(2)+'.':'Seedance 2.5 Flash · 720p · अनुमान लगभग $'+(n*0.20).toFixed(2)+' (कम-से-कम $0.52 प्रति generation).';document.getElementById('confirm').checked=false;}
+document.getElementById('duration').addEventListener('change',estimate);document.getElementById('quality').addEventListener('change',estimate);estimate();
+function wait(ms){return new Promise(function(resolve){setTimeout(resolve,ms);});}
+async function poll(id){for(var i=0;i<90;i++){await wait(5000);var r=await fetch('/video/status/'+encodeURIComponent(id));var d=await r.json();if(!r.ok)throw new Error(d.error||'Status check failed');var s=String(d.status||'PROCESSING').toUpperCase();result.textContent='Video status: '+s;if(s==='SUCCEEDED'){var url=(d.output||[])[0];if(url){result.innerHTML='';var a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent='▶ वीडियो खोलें / डाउनलोड करें';result.appendChild(a);var v=document.createElement('video');v.controls=true;v.src=url;result.appendChild(v);var p=document.createElement('p');p.textContent='यह Runway का अस्थायी output link है; अभी स्थायी Cloud Library में सेव नहीं है।';result.appendChild(p);}return;}if(s==='FAILED'||s==='CANCELLED')throw new Error(d.failure||'Generation '+s);}result.textContent='वीडियो अभी बन रहा है। Task ID: '+id+'. कुछ देर बाद status फिर जाँचें।';}
+form.addEventListener('submit',async function(e){e.preventDefault();var prompt=document.getElementById('prompt').value.trim(),mode=document.getElementById('mode').value,file=document.getElementById('photo').files[0],high=document.getElementById('quality').value==='high',duration=Number(document.getElementById('duration').value),cost=duration*(high?0.68:0.20);if(!prompt){alert('वीडियो का विवरण लिखें।');return;}if(mode==='image'&&!file){alert('Photo to Video के लिए फोटो चुनें।');return;}if(file&&(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024)){alert('JPG, PNG या WEBP फोटो चुनें, अधिकतम 10 MB।');return;}if(!document.getElementById('confirm').checked){alert('पहले खर्च की पुष्टि वाला checkbox चुनें।');return;}if(!window.confirm('अनुमानित खर्च लगभग $'+cost.toFixed(2)+' है; actual/minimum billing अलग हो सकती है। जारी रखें?'))return;var imageData='';if(file)imageData=await new Promise(function(resolve,reject){var fr=new FileReader();fr.onload=function(){resolve(fr.result);};fr.onerror=reject;fr.readAsDataURL(file);});var btn=document.getElementById('submit');btn.disabled=true;result.textContent='Runway पर task शुरू हो रहा है...';try{var r=await fetch('/video/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:prompt,mode:mode,quality:high?'high':'fast',duration:duration,ratio:document.getElementById('ratio').value,image_data:imageData,confirm_cost:true})});var d=await r.json();if(!r.ok)throw new Error(d.error||'Generation start failed');result.textContent='Task started: '+d.task_id;await poll(d.task_id);}catch(err){result.textContent='समस्या: '+err.message;}finally{btn.disabled=false;}});
+</script></body></html>"""
+
+
+@video_bp.route("/video-studio")
+def video_studio():
+    return render_template_string(VIDEO_HTML)
+
+
+@video_bp.route("/video/create", methods=["POST"])
+def runway_video_create():
+    api_key = os.environ.get("RUNWAYML_API_SECRET", "").strip()
+    if not api_key:
+        return jsonify({"error": "Cloud Video API अभी कनेक्ट नहीं है। Railway → Variables में RUNWAYML_API_SECRET जोड़ने के बाद generation चालू होगा।"}), 503
+    data = request.get_json(silent=True) or {}
+    prompt = data.get("prompt", "")
+    if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 12000:
+        return jsonify({"error": "वीडियो का विवरण 1 से 12,000 characters के बीच लिखें।"}), 400
+    if data.get("confirm_cost") is not True:
+        return jsonify({"error": "Generation से पहले खर्च की पुष्टि आवश्यक है।"}), 400
+    quality = data.get("quality", "fast")
+    if quality not in ("fast", "high"):
+        return jsonify({"error": "Quality विकल्प मान्य नहीं है।"}), 400
+    try:
+        duration = int(data.get("duration", 5))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Duration सही नहीं है।"}), 400
+    if duration not in (5, 8, 10):
+        return jsonify({"error": "अभी 5, 8 या 10 सेकंड चुनें।"}), 400
+    ratios = {
+        "fast": {"16:9": "1280:720", "9:16": "720:1280", "1:1": "960:960"},
+        "high": {"16:9": "1920:1080", "9:16": "1080:1920", "1:1": "1440:1440"}
+    }
+    ratio = ratios[quality].get(data.get("ratio", "16:9"))
+    if not ratio:
+        return jsonify({"error": "Aspect ratio मान्य नहीं है।"}), 400
+    model = "seedance2_5" if quality == "high" else "seedance2_5_flash"
+    mode = data.get("mode", "text")
+    payload = {"model": model, "promptText": prompt.strip(), "duration": duration, "ratio": ratio, "outputFormat": "mp4", "audio": True}
+    endpoint = "text_to_video"
+    if mode == "image":
+        image_data = data.get("image_data", "")
+        if not isinstance(image_data, str) or len(image_data) > 14 * 1024 * 1024:
+            return jsonify({"error": "फोटो data उपलब्ध नहीं है या बहुत बड़ी है।"}), 400
+        match = re.fullmatch(r"data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)", image_data)
+        if not match:
+            return jsonify({"error": "सही JPG, PNG या WEBP फोटो चुनें।"}), 400
+        try:
+            raw = base64.b64decode(match.group(2), validate=True)
+        except Exception:
+            return jsonify({"error": "फोटो पढ़ी नहीं जा सकी।"}), 400
+        mime = match.group(1)
+        signatures = {
+            "image/jpeg": raw.startswith(bytes([255, 216, 255])),
+            "image/png": raw.startswith(bytes([137]) + b"PNG\r\n\x1a\n"),
+            "image/webp": len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"
+        }
+        if not signatures.get(mime, False):
+            return jsonify({"error": "फोटो का वास्तविक file format सही नहीं है।"}), 400
+        payload["promptImage"] = image_data
+        endpoint = "image_to_video"
+    elif mode != "text":
+        return jsonify({"error": "Video mode मान्य नहीं है।"}), 400
+    try:
+        response = requests.post(
+            "https://api.dev.runwayml.com/v1/" + endpoint,
+            headers={"Authorization": "Bearer " + api_key, "X-Runway-Version": "2024-11-06", "Content-Type": "application/json"},
+            json=payload, timeout=45
+        )
+        result = response.json()
+        if not response.ok:
+            detail = result.get("error", {}).get("message") or result.get("message") or "Runway ने request स्वीकार नहीं की।"
+            return jsonify({"error": str(detail)[:500]}), 502
+        task_id = result.get("id")
+        if not task_id:
+            return jsonify({"error": "Runway response में task ID नहीं मिला।"}), 502
+        return jsonify({"task_id": task_id, "status": result.get("status", "PENDING"), "model": model}), 202
+    except requests.Timeout:
+        return jsonify({"error": "Runway request timeout हुआ।"}), 504
+    except requests.RequestException:
+        return jsonify({"error": "Runway API से कनेक्शन नहीं हो पाया।"}), 502
+    except ValueError:
+        return jsonify({"error": "Runway से मान्य JSON response नहीं मिला।"}), 502
+
+
+@video_bp.route("/video/status/<task_id>", methods=["GET"])
+def runway_video_status(task_id):
+    api_key = os.environ.get("RUNWAYML_API_SECRET", "").strip()
+    if not api_key:
+        return jsonify({"error": "Cloud Video API अभी कनेक्ट नहीं है।"}), 503
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", task_id):
+        return jsonify({"error": "Task ID मान्य नहीं है।"}), 400
+    try:
+        response = requests.get(
+            "https://api.dev.runwayml.com/v1/tasks/" + task_id,
+            headers={"Authorization": "Bearer " + api_key, "X-Runway-Version": "2024-11-06"},
+            timeout=20
+        )
+        result = response.json()
+        if not response.ok:
+            return jsonify({"error": result.get("message", "Task status नहीं मिल पाया।")}), response.status_code
+        return jsonify({"status": result.get("status", "PROCESSING"), "output": result.get("output", []), "failure": result.get("failure") or result.get("failureCode")})
+    except requests.RequestException:
+        return jsonify({"error": "Runway status check में network समस्या आई।"}), 502
+    except ValueError:
+        return jsonify({"error": "Runway status response पढ़ा नहीं जा सका।"}), 502
+
+
+def register_video_routes(app):
+    app.register_blueprint(video_bp)
