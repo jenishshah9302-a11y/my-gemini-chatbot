@@ -92,7 +92,7 @@ button:disabled{opacity:.5}
 <header>
 <div class="brand"><div class="logo">🤖</div><div><h1>Mr Shah AI</h1><div class="sub">Your personal AI assistant</div></div></div>
 <button class="newchat" onclick="newChat()">＋ New Chat</button>
-</header><div style='padding:10px 14px;background:#121d34;border-bottom:1px solid #26314c'><a href='/video-studio' style='color:#dce7ff;text-decoration:none;font-weight:bold'>🎬 Cloud Video Studio खोलें</a></div>
+</header><div style='padding:10px 14px;background:#121d34;border-bottom:1px solid #26314c'><a href='/video-studio' style='color:#dce7ff;text-decoration:none;font-weight:bold'>🎬 Cloud Video Studio खोलें</a><span style='color:#52627f;padding:0 8px'>|</span><a href='/json2video' style='color:#9de6c2;text-decoration:none;font-weight:bold'>🎞️ JSON2Video Studio खोलें</a></div>
 <main class="chat" id="chat">
 <div class="welcome" id="welcome">
 <div class="big">🤖</div>
