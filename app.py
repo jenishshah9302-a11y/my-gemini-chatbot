@@ -258,7 +258,7 @@ def chat():
             response = requests.post(
                 "https://api.openai.com/v1/chat/completions",
                 headers={"Authorization": f"Bearer {openai_key}", "Content-Type": "application/json"},
-                json={"model": selected_model, "messages": messages, "temperature": 0.7, "max_completion_tokens": 2048},
+                json={"model": selected_model, "messages": messages, "max_completion_tokens": 2048},
                 timeout=120
             )
             result = response.json()
