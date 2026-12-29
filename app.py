@@ -195,7 +195,7 @@ def chat():
         return jsonify({"error": "कृपया सवाल या फाइल भेजें।"}), 400
 
     provider = request.form.get("provider", "gemini").strip().lower()
-    if provider not in ("gemini", "openrouter", "openai"):
+    if provider not in ("gemini", "openrouter", "openai", "groq"):
         return jsonify({"error": "चुना गया AI provider मान्य नहीं है।"}), 400
 
     key = os.environ.get("GEMINI_API_KEY", "").strip()
