@@ -15,9 +15,11 @@ from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.enums import TA_LEFT
 from xml.sax.saxutils import escape
 from video_studio import register_video_routes
+from json2video_studio import register_json2video_routes
 
 app = Flask(__name__)
 register_video_routes(app)
+register_json2video_routes(app)
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 app.config["JSON_SORT_KEYS"] = False
 logging.basicConfig(level=logging.INFO)
