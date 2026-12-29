@@ -118,7 +118,7 @@ button:disabled{opacity:.5}
 <option value="openai">ChatGPT / OpenAI (GPT)</option>
 </select></label>
 <label id="modelWrap" style="display:none">AI Model
-<input id="model" value="openai/gpt-4o-mini" style="width:150px;background:#202e49;color:white;border:1px solid #405174;border-radius:9px;padding:7px">
+<input id="model" value="openai/gpt-5.5" style="width:150px;background:#202e49;color:white;border:1px solid #405174;border-radius:9px;padding:7px">
 </label>
 <select id="language">
 <option value="hi-IN">Hindi</option>
@@ -144,7 +144,7 @@ function addMessage(role,text,filename='',meta=''){const w=document.getElementBy
 fileInput.addEventListener('change',()=>{currentFile=fileInput.files[0]||null;if(!currentFile){selected.style.display='none';return;}const allowed=['image/jpeg','image/png','image/webp','application/pdf'];if(!allowed.includes(currentFile.type)){alert('केवल JPG, PNG, WEBP या PDF चुनें।');fileInput.value='';currentFile=null;selected.style.display='none';return;}if(currentFile.size>15*1024*1024){alert('फाइल 15 MB से छोटी होनी चाहिए।');fileInput.value='';currentFile=null;selected.style.display='none';return;}selected.textContent='📎 '+currentFile.name+' (चुनी गई)';selected.style.display='block';});
 function speak(t){if(!document.getElementById('voiceReply').checked||!('speechSynthesis'in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=document.getElementById('language').value;u.rate=1;window.speechSynthesis.speak(u);}
 async function sendMessage(){const message=input.value.trim();if(!message&&!currentFile)return;const file=currentFile,filename=file?file.name:'';addMessage('user',message||'इस फाइल को देखकर समझाइए।',filename);history.push({role:'user',text:message||'इस फाइल को देखकर समझाइए।'});saveHistory();input.value='';input.style.height='auto';sendButton.disabled=true;const typing=document.createElement('div');typing.className='typing';typing.textContent='Mr Shah AI जवाब तैयार कर रहा है...';chat.appendChild(typing);const form=new FormData();form.append('message',message||'इस अपलोड की गई फाइल को देखकर समझाइए।');form.append('history',JSON.stringify(history.slice(-12,-1)));form.append('provider',document.getElementById('provider').value);form.append('model',document.getElementById('model').value.trim());if(file)form.append('file',file);try{const r=await fetch('/chat',{method:'POST',body:form});let d={};try{d=await r.json();}catch(e){}typing.remove();if(!r.ok)throw new Error(d.error||'Server error');lastReply=d.reply||'मुझे कोई जवाब नहीं मिला।';addMessage('bot',lastReply,'',d.provider?(d.provider==='openrouter'?'Provider: OpenRouter · Actual model: '+(d.model||'not reported'):'Provider: Gemini · Model: '+(d.model||'configured Gemini model')):'');history.push({role:'model',text:lastReply});saveHistory();speak(lastReply);currentFile=null;fileInput.value='';selected.style.display='none';}catch(e){typing.remove();addMessage('bot','माफ कीजिए, समस्या आई: '+e.message);}finally{sendButton.disabled=false;input.focus();}}
-function toggleModel(){document.getElementById('modelWrap').style.display=['openrouter','openai'].includes(document.getElementById('provider').value)?'inline-flex':'none';if(document.getElementById('provider').value==='openai'&&!document.getElementById('model').value.startsWith('gpt-'))document.getElementById('model').value='gpt-4o-mini';if(document.getElementById('provider').value==='openrouter'&&!document.getElementById('model').value.startsWith('openai/'))document.getElementById('model').value='openai/gpt-4o-mini';}
+function toggleModel(){document.getElementById('modelWrap').style.display=['openrouter','openai'].includes(document.getElementById('provider').value)?'inline-flex':'none';if(document.getElementById('provider').value==='openai'&&!document.getElementById('model').value.startsWith('gpt-'))document.getElementById('model').value='gpt-5.5';if(document.getElementById('provider').value==='openrouter'&&!document.getElementById('model').value.startsWith('openai/'))document.getElementById('model').value='openai/gpt-5.5';}
 toggleModel();
 function newChat(){if(!confirm('नई बातचीत शुरू करें?'))return;history=[];lastReply='';saveHistory();chat.innerHTML='<div class="welcome" id="welcome"><div class="big">🤖</div><h2>नमस्ते! मैं Mr Shah AI हूँ</h2><p>आप मुझसे हिंदी, गुजराती या English में बात कर सकते हैं। फोटो या PDF भेजकर भी सवाल पूछ सकते हैं।</p></div>';input.value='';currentFile=null;fileInput.value='';selected.style.display='none';if(window.speechSynthesis)window.speechSynthesis.cancel();}
 function clearSavedHistory(){if(!confirm('क्या आप इस ब्राउज़र की सेव की गई बातचीत मिटाना चाहते हैं?'))return;history=[];lastReply='';saveHistory();chat.innerHTML='<div class="welcome" id="welcome"><div class="big">🤖</div><h2>नमस्ते! मैं Mr Shah AI हूँ</h2><p>आप मुझसे हिंदी, गुजराती या English में बात कर सकते हैं। फोटो या PDF भेजकर भी सवाल पूछ सकते हैं।</p></div>';input.value='';currentFile=null;fileInput.value='';selected.style.display='none';if(window.speechSynthesis)window.speechSynthesis.cancel();}
@@ -247,7 +247,7 @@ def chat():
     if provider == "openai":
         if uploaded and uploaded.filename:
             return jsonify({"error": "फोटो/PDF विश्लेषण के लिए अभी Gemini provider चुनें। ChatGPT विकल्प पर फिलहाल text chat उपलब्ध है।"}), 400
-        selected_model = request.form.get("model", "gpt-4o-mini").strip()[:150] or "gpt-4o-mini"
+        selected_model = request.form.get("model", "gpt-5.5").strip()[:150] or "gpt-5.5"
         messages = [{"role": "system", "content": SYSTEM_INSTRUCTION}]
         if isinstance(previous, list):
             for item in previous[-12:]:
@@ -258,7 +258,7 @@ def chat():
             response = requests.post(
                 "https://api.openai.com/v1/chat/completions",
                 headers={"Authorization": f"Bearer {openai_key}", "Content-Type": "application/json"},
-                json={"model": selected_model, "messages": messages, "temperature": 0.7, "max_tokens": 2048},
+                json={"model": selected_model, "messages": messages, "temperature": 0.7, "max_completion_tokens": 2048},
                 timeout=120
             )
             result = response.json()
@@ -278,7 +278,7 @@ def chat():
     if provider == "openrouter":
         if uploaded and uploaded.filename:
             return jsonify({"error": "फोटो/PDF विश्लेषण के लिए Gemini provider चुनें। OpenRouter पर अभी text chat उपलब्ध है।"}), 400
-        selected_model = request.form.get("model", "openai/gpt-4o-mini").strip()[:150] or "openai/gpt-4o-mini"
+        selected_model = request.form.get("model", "openai/gpt-5.5").strip()[:150] or "openai/gpt-5.5"
         messages = [{"role": "system", "content": SYSTEM_INSTRUCTION}]
         if isinstance(previous, list):
             for item in previous[-12:]:
